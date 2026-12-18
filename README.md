@@ -2,13 +2,13 @@
 
 **Build a colony. Hold the ice. Win the red planet.**
 
-Mars 2080 is a real-time strategy game for Windows in the spirit of the classic base-building RTS games.
+Mars 2080 is a real-time strategy game for Windows and Linux in the spirit of the classic base-building RTS games.
 Two factions build colonies on Mars, mine ice, iron and silicon, research new technology and fight for
 the planet, against the AI or against friends on the local network.
 
 ![A colony at dawn](Docs/screenshots/colony.jpg)
 
-> **Status:** release candidate 0.9.0 RC2. The game is complete and playable; it is being tested before 1.0.
+> **Status:** release candidate 0.9.0 RC3. The game is complete and playable; it is being tested before 1.0.
 
 ## Features
 
@@ -41,7 +41,11 @@ the planet, against the AI or against friends on the local network.
 
 ## Installing and playing
 
-1. Download `Mars 2080 <version>.zip` from the [Releases](../../releases) page.
+Download the package for your system from the [Releases](../../releases) page.
+
+### Windows
+
+1. Download `Mars 2080 <version> Windows.zip`.
 2. Unpack it anywhere, for example to `C:\Games`.
 3. Start `Mars 2080\Mars 2080.exe`.
 
@@ -52,11 +56,25 @@ Choose *More info* and then *Run anyway*. To uninstall, delete the folder. Setti
 **System requirements:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 11 or 12. The game uses
 about 170 MB of disk space and has been tested on Windows 11.
 
+### Linux (experimental)
+
+```sh
+tar -xzf "Mars 2080 <version> Linux.tar.gz"
+"./Mars 2080/Mars 2080.x86_64"
+```
+
+Settings and saved games are kept in `~/.config/unity3d/MarsGame/Mars 2080`. To uninstall, delete the folder.
+
+**System requirements:** a 64-bit x86 Linux desktop such as Ubuntu 22.04 or later, with graphics drivers for
+Vulkan or OpenGL 4.5. The Linux version is built from the same code as the Windows version but has not been
+tested on Linux yet. Please report what you find.
+
 ### LAN games
 
 One player chooses *LAN Game → Host a game*. The others find the game in the list, or type the host's IP address and choose *Join*.
 All players need exactly the same version. The start page shows the version and build time at the bottom.
-When asked, allow the game through the Windows firewall. It uses TCP port 47820 for the match and UDP port 47821
+Windows and Linux players of the same release can play together.
+When asked, allow the game through the Windows firewall. On Linux, open the ports if a firewall is active. The game uses TCP port 47820 for the match and UDP port 47821
 to announce games on the local network. LAN traffic is not encrypted, so play on networks you trust.
 
 ### Controls
@@ -80,22 +98,23 @@ to announce games on the local network. LAN traffic is not encrypted, so play on
 
 ### Prerequisites
 
-- **Unity 6000.7.0f1** (Unity 6.7), installed with the Unity Hub, with *Windows Build Support (Mono)*
+- **Unity 6000.7.0f1** (Unity 6.7), installed with the Unity Hub, with *Windows Build Support (Mono)* and, for the Linux version, *Linux Build Support (Mono)*
 - Windows 10 or 11 with PowerShell 5.1 or later
 - Optional: **Blender 5.3**, only to rebuild the 3D models from the scripts in `Art/`
 
 ### Build
 
 Open the project folder in the Unity Hub (*Add → Add project from disk*), then use the menu
-**Mars → Build Windows version**. Or build from a PowerShell prompt in the project folder:
+**Mars → Build Windows and Linux versions**. Or build from a PowerShell prompt in the project folder:
 
 ```powershell
-.\Tools\build.ps1                 # release version   -> Build\Windows
-.\Tools\build.ps1 -Development    # test version      -> Build\Test
-.\Tools\package.ps1               # release ZIP       -> Build\Mars 2080 <version>.zip
+.\Tools\build.ps1                 # Windows and Linux release versions -> Build\Windows, Build\Linux
+.\Tools\build.ps1 -Windows        # only Windows (-Linux: only Linux)
+.\Tools\build.ps1 -Development    # test version (Windows)             -> Build\Test
+.\Tools\package.ps1               # Build\Mars 2080 <version> Windows.zip and ... Linux.tar.gz
 ```
 
-The scripts find the Unity editor in the Unity Hub's default folder. Set `UNITY_EDITOR` to the full path of
+Built together, both versions share one build stamp, so their players can meet in LAN games. The scripts find the Unity editor in the Unity Hub's default folder. Set `UNITY_EDITOR` to the full path of
 `Unity.exe` if it lives elsewhere. Unity logs go to `TestResults\`.
 
 ### Models

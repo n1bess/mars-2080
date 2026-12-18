@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 
 namespace MarsGame.EditorTools
 {
-    /// <summary>Creates materials, scene and the Windows build; in the menu under "Mars".</summary>
+    /// <summary>Creates materials, scene and the Windows and Linux builds; in the menu under "Mars".</summary>
     public static class ProjectSetup
     {
         const string Generated = "Assets/Generated";
@@ -34,22 +34,37 @@ namespace MarsGame.EditorTools
         [MenuItem("Mars/Build Windows version")]
         public static void BuildRelease() => Build("Build/Windows", BuildOptions.None);
 
+        /// <summary>Needs the Unity module "Linux Build Support (Mono)".</summary>
+        [MenuItem("Mars/Build Linux version")]
+        public static void BuildLinux() => Build("Build/Linux", BuildOptions.None, target: BuildTarget.StandaloneLinux64);
+
+        /// <summary>Both release versions with one build stamp, so Windows and Linux players can meet in a LAN game.</summary>
+        [MenuItem("Mars/Build Windows and Linux versions")]
+        public static void BuildReleases()
+        {
+            WriteBuildStamp();
+            Build("Build/Windows", BuildOptions.None, stamp: false);
+            Build("Build/Linux", BuildOptions.None, target: BuildTarget.StandaloneLinux64, stamp: false);
+        }
+
         /// <summary>Release-like player with the playtest code, for screenshots without the development watermark.</summary>
         public static void BuildGallery() => Build("Build/Gallery", BuildOptions.None, new[] { "GALLERY" });
 
         [MenuItem("Mars/Build test version")]
         public static void BuildDevelopment() => Build("Build/Test", BuildOptions.Development);
 
-        static void Build(string folder, BuildOptions options, string[] defines = null)
+        static void Build(string folder, BuildOptions options, string[] defines = null,
+            BuildTarget target = BuildTarget.StandaloneWindows64, bool stamp = true)
         {
-            WriteBuildStamp();
+            if (stamp) WriteBuildStamp();
             Run();
             Directory.CreateDirectory(folder);
+            string program = target == BuildTarget.StandaloneLinux64 ? "Mars 2080.x86_64" : "Mars 2080.exe";
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = $"{folder}/Mars 2080.exe",
-                target = BuildTarget.StandaloneWindows64,
+                locationPathName = $"{folder}/{program}",
+                target = target,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = options,
                 extraScriptingDefines = defines

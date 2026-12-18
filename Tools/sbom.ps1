@@ -35,6 +35,7 @@ Add-Dependency ([ordered]@{
     supplier = 'Organization: Unity Technologies'; downloadLocation = 'https://unity.com/releases/editor/archive'
     filesAnalyzed = $false; primaryPackagePurpose = 'FRAMEWORK'
     licenseConcluded = 'LicenseRef-Unity-Terms-of-Service'; licenseDeclared = 'LicenseRef-Unity-Terms-of-Service'; copyrightText = 'NOASSERTION'
+    comment = 'Shipped as UnityPlayer.dll in the Windows version and UnityPlayer.so in the Linux version'
 })
 
 # Unity packages as Unity resolved them; built-in engine modules are part of the engine and listed once above
@@ -68,9 +69,17 @@ foreach ($item in $runtime) {
         SPDXID = Get-SpdxId "Package-$($item[0])"; name = $item[0]; versionInfo = $fileVersion
         supplier = "Organization: $($item[2])"; downloadLocation = 'NOASSERTION'; filesAnalyzed = $false; primaryPackagePurpose = 'LIBRARY'
         licenseConcluded = $item[3]; licenseDeclared = $item[3]; copyrightText = 'NOASSERTION'
-        comment = "Shipped in the release as $($item[1].Replace('\', '/'))"
+        comment = if ($item[0] -like 'Mono*') { 'Shipped in both versions (Windows: MonoBleedingEdge/EmbedRuntime, Linux: Mars 2080_Data/MonoBleedingEdge)' } else { "Shipped in the Windows version as $($item[1].Replace('\', '/'))" }
     })
 }
+
+# Only in the Linux version: window decorations on Wayland desktops
+Add-Dependency ([ordered]@{
+    SPDXID = 'SPDXRef-Package-libdecor'; name = 'libdecor'; versionInfo = '0'; supplier = 'Organization: libdecor project'
+    downloadLocation = 'https://gitlab.freedesktop.org/libdecor/libdecor'; filesAnalyzed = $false; primaryPackagePurpose = 'LIBRARY'
+    licenseConcluded = 'MIT'; licenseDeclared = 'MIT'; copyrightText = 'NOASSERTION'
+    comment = 'Shipped in the Linux version as libdecor-0.so.0 and libdecor-cairo.so'
+})
 
 # Tools used to make the game, not shipped with it
 Add-Dependency ([ordered]@{

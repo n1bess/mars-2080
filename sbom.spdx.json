@@ -2,10 +2,10 @@
     "spdxVersion":  "SPDX-2.3",
     "dataLicense":  "CC0-1.0",
     "SPDXID":  "SPDXRef-DOCUMENT",
-    "name":  "Mars 2080 0.9.0-rc2",
-    "documentNamespace":  "https://github.com/n1bess/mars-2080/spdx/0.9.0-rc2",
+    "name":  "Mars 2080 0.9.0-rc3",
+    "documentNamespace":  "https://github.com/n1bess/mars-2080/spdx/0.9.0-rc3",
     "creationInfo":  {
-                         "created":  "2026-12-18T17:49:18Z",
+                         "created":  "2026-12-18T18:48:40Z",
                          "creators":  [
                                           "Tool: Tools/sbom.ps1"
                                       ]
@@ -14,7 +14,7 @@
                      {
                          "SPDXID":  "SPDXRef-Package-Mars-2080",
                          "name":  "Mars 2080",
-                         "versionInfo":  "0.9.0-rc2",
+                         "versionInfo":  "0.9.0-rc3",
                          "supplier":  "Organization: Mars 2080 authors",
                          "downloadLocation":  "NOASSERTION",
                          "filesAnalyzed":  false,
@@ -35,7 +35,8 @@
                          "primaryPackagePurpose":  "FRAMEWORK",
                          "licenseConcluded":  "LicenseRef-Unity-Terms-of-Service",
                          "licenseDeclared":  "LicenseRef-Unity-Terms-of-Service",
-                         "copyrightText":  "NOASSERTION"
+                         "copyrightText":  "NOASSERTION",
+                         "comment":  "Shipped as UnityPlayer.dll in the Windows version and UnityPlayer.so in the Linux version"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-com.unity.burst",
@@ -368,7 +369,7 @@
                          "licenseConcluded":  "LicenseRef-Microsoft-Visual-CPP-Redistributable",
                          "licenseDeclared":  "LicenseRef-Microsoft-Visual-CPP-Redistributable",
                          "copyrightText":  "NOASSERTION",
-                         "comment":  "Shipped in the release as vcruntime140.dll"
+                         "comment":  "Shipped in the Windows version as vcruntime140.dll"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-Microsoft-DirectStorage",
@@ -381,7 +382,7 @@
                          "licenseConcluded":  "LicenseRef-Microsoft-DirectStorage",
                          "licenseDeclared":  "LicenseRef-Microsoft-DirectStorage",
                          "copyrightText":  "NOASSERTION",
-                         "comment":  "Shipped in the release as dstorage.dll"
+                         "comment":  "Shipped in the Windows version as dstorage.dll"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-Microsoft-DirectX-12-Agility-SDK",
@@ -394,7 +395,7 @@
                          "licenseConcluded":  "LicenseRef-Microsoft-DirectX-Agility-SDK",
                          "licenseDeclared":  "LicenseRef-Microsoft-DirectX-Agility-SDK",
                          "copyrightText":  "NOASSERTION",
-                         "comment":  "Shipped in the release as D3D12/D3D12Core.dll"
+                         "comment":  "Shipped in the Windows version as D3D12/D3D12Core.dll"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-Mono-runtime--Unity-MonoBleedingEdge-",
@@ -407,7 +408,7 @@
                          "licenseConcluded":  "MIT",
                          "licenseDeclared":  "MIT",
                          "copyrightText":  "NOASSERTION",
-                         "comment":  "Shipped in the release as MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll"
+                         "comment":  "Shipped in both versions (Windows: MonoBleedingEdge/EmbedRuntime, Linux: Mars 2080_Data/MonoBleedingEdge)"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-Unity-Crash-Handler",
@@ -420,7 +421,20 @@
                          "licenseConcluded":  "LicenseRef-Unity-Terms-of-Service",
                          "licenseDeclared":  "LicenseRef-Unity-Terms-of-Service",
                          "copyrightText":  "NOASSERTION",
-                         "comment":  "Shipped in the release as UnityCrashHandler64.exe"
+                         "comment":  "Shipped in the Windows version as UnityCrashHandler64.exe"
+                     },
+                     {
+                         "SPDXID":  "SPDXRef-Package-libdecor",
+                         "name":  "libdecor",
+                         "versionInfo":  "0",
+                         "supplier":  "Organization: libdecor project",
+                         "downloadLocation":  "https://gitlab.freedesktop.org/libdecor/libdecor",
+                         "filesAnalyzed":  false,
+                         "primaryPackagePurpose":  "LIBRARY",
+                         "licenseConcluded":  "MIT",
+                         "licenseDeclared":  "MIT",
+                         "copyrightText":  "NOASSERTION",
+                         "comment":  "Shipped in the Linux version as libdecor-0.so.0 and libdecor-cairo.so"
                      },
                      {
                          "SPDXID":  "SPDXRef-Package-Unity-Editor",
@@ -563,6 +577,11 @@
                               "spdxElementId":  "SPDXRef-Package-Mars-2080",
                               "relationshipType":  "DEPENDS_ON",
                               "relatedSpdxElement":  "SPDXRef-Package-Unity-Crash-Handler"
+                          },
+                          {
+                              "spdxElementId":  "SPDXRef-Package-Mars-2080",
+                              "relationshipType":  "DEPENDS_ON",
+                              "relatedSpdxElement":  "SPDXRef-Package-libdecor"
                           },
                           {
                               "spdxElementId":  "SPDXRef-Package-Unity-Editor",

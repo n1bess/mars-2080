@@ -276,3 +276,10 @@ and `-duel "Faction,Faction,Personality,Personality,Difficulty,Seed"` (`Core/Pla
 - [x] Private GitHub repository `mars-2080` with README, GPL-3.0 licence and SBOM (`sbom.spdx.json`, SPDX 2.3, made by `Tools/sbom.ps1`)
 - [x] Release 0.9.0 RC2 with the ZIP and the SBOM; the ZIP no longer contains Unity's "DontShip" debug files
 - [x] Licence: GPL-3.0 plus an additional permission under section 7 for the Unity engine and the libraries it ships (`LICENSE-EXCEPTION.md`)
+
+## Linux version 18.12.2026
+- [x] Linux build (x86-64, Mono, Vulkan) from the same code: `ProjectSetup.BuildLinux`, and `BuildReleases` builds Windows and Linux with one build stamp, so both can meet in LAN games
+- [x] `Tools/build.ps1` builds both (or `-Windows`, `-Linux`); `Tools/package.ps1` makes `... Windows.zip` and `... Linux.tar.gz` (own tar writer, keeps the executable flags)
+- [x] SBOM lists the Linux runtime files (UnityPlayer.so, Mono, libdecor)
+- [ ] Not yet tested on Linux: needs a Linux computer
+- [x] Version 0.9.0 RC3
