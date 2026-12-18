@@ -48,6 +48,8 @@ namespace MarsGame
         // Edge length of the play area in metres: small (the original valley) or large (about 2.4 times the area)
         public const int SmallSize = 256;
         public const int LargeSize = 400;
+        // Play area plus margins must split into whole terrain chunks of 48 m (TerrainView): 592 + 128 = 15 × 48
+        public const int HugeSize = 592;
         public const int Margin = 64;
 
         /// <summary>Chosen before a map is generated, see SetSize.</summary>
@@ -57,18 +59,38 @@ namespace MarsGame
         public static float HalfPlaySize => PlaySize * 0.5f;
         public static float HalfCells => Cells * 0.5f;
 
-        /// <summary>Edge length compared to the small map: 1 or about 1.56.</summary>
+        /// <summary>Edge length compared to the small map: 1, about 1.56 or about 2.31.</summary>
         public static float Scale => PlaySize / (float)SmallSize;
-        public static bool Large => PlaySize == LargeSize;
 
-        public static void SetSize(bool large) => PlaySize = large ? LargeSize : SmallSize;
+        /// <summary>The large map or the huge one.</summary>
+        public static bool Large => PlaySize >= LargeSize;
+
+        /// <summary>The huge map for five to eight players (stage 10).</summary>
+        public static bool Huge => PlaySize == HugeSize;
+
+        public static void SetSize(bool large, bool huge = false) => PlaySize = huge ? HugeSize : large ? LargeSize : SmallSize;
 
         /// <summary>
-        /// Three or four players: starts in all four corners and every deposit four times, turned by a quarter each
-        /// (stage 9). An unused corner stays free for anyone to settle.
+        /// How many times the map repeats around its centre: 2 (mirrored, two players), 4 (starts in the four corners,
+        /// three or four players, stage 9) or 8 (starts in a ring, five to eight players, stage 10). Every deposit
+        /// comes that many times, turned by the same angle; an unused start stays free for anyone to settle.
         /// </summary>
-        public static bool FourCorners { get; private set; }
-        public static void SetPlayers(int players) => FourCorners = players >= 3;
+        public static int Sides { get; private set; } = 2;
+
+        /// <summary>The players taking part; with a ring of eight it decides which starts they get.</summary>
+        public static int Players { get; private set; } = 2;
+
+        public static void SetPlayers(int players)
+        {
+            Players = players;
+            Sides = players >= 5 ? 8 : players >= 3 ? 4 : 2;
+        }
+
+        /// <summary>A ring of eight starts for five to eight players (stage 10).</summary>
+        public static bool Ring => Sides == 8;
+
+        /// <summary>Three or more players: the map repeats four or eight times around its centre.</summary>
+        public static bool FourCorners => Sides >= 4;
 
         /// <summary>Plenty of resources, chosen before a map is generated (MatchSettings.PlentyResources).</summary>
         public static bool Plenty { get; private set; }

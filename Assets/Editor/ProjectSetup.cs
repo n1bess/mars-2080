@@ -53,6 +53,14 @@ namespace MarsGame.EditorTools
         [MenuItem("Mars/Build test version")]
         public static void BuildDevelopment() => Build("Build/Test", BuildOptions.Development);
 
+        /// <summary>Windows and Linux test versions with one build stamp, for a LAN test across both systems.</summary>
+        public static void BuildDevelopmentBoth()
+        {
+            WriteBuildStamp();
+            Build("Build/Test", BuildOptions.Development, stamp: false);
+            Build("Build/TestLinux", BuildOptions.Development, target: BuildTarget.StandaloneLinux64, stamp: false);
+        }
+
         static void Build(string folder, BuildOptions options, string[] defines = null,
             BuildTarget target = BuildTarget.StandaloneWindows64, bool stamp = true)
         {

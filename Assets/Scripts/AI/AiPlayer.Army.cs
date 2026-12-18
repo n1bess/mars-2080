@@ -419,6 +419,8 @@ namespace MarsGame
             }
         }
 
+        readonly List<Unit> enemies = new List<Unit>();
+
         /// <summary>Hard: squads in a fight shoot the weakest enemy they can all reach.</summary>
         void FocusFire()
         {
@@ -428,7 +430,8 @@ namespace MarsGame
                 Unit weakest = null;
                 float lowest = float.MaxValue;
                 float reach = unit.Type.Weapon.Range;
-                foreach (Unit enemy in game.Units.Units)
+                game.Units.Near(unit.Position, reach + UnitManager.UnitReach, enemies);
+                foreach (Unit enemy in enemies)
                 {
                     if (!Hostile(enemy.Owner) || !enemy.Alive || !Targets.Visible(enemy, me)) continue;
                     if (enemy.EdgeDistance(unit.Position) > reach) continue;

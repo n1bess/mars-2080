@@ -40,7 +40,8 @@ namespace MarsGame
 
         /// <summary>The seat at the table, which gives colour and name (stage 9).</summary>
         public int Seat { get; private set; }
-        public string Name => MatchSettings.SeatName(Seat);
+        /// <summary>"Anna (Red)" for a LAN player, "AI Red" for an AI, else the colour.</summary>
+        public string Name => MatchSettings.DisplayName(Seat);
 
         /// <summary>Lost its Command Center while other players fight on: out of the match (stage 9).</summary>
         public bool Defeated { get; set; }

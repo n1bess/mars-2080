@@ -83,6 +83,7 @@ namespace MarsGame
         VisualElement lanFactions;
         readonly List<Button> factionButtons = new List<Button>();
         Faction? guestFaction;
+        Button lanReady;
         int shownLobby = -1;
         float nextLanRefresh;
         string shownGames = "";
@@ -92,7 +93,15 @@ namespace MarsGame
         {
             VisualElement target = OpenPanel();
             Ui.AddLabel(target, "LAN game", "menu-heading");
-            Ui.AddLabel(target, "Up to four players on computers in the same network. The host chooses the map, the rules and the seats", "lan-status");
+            Ui.AddLabel(target, "Up to eight players on computers in the same network. The host chooses the map, the rules and the seats", "lan-status");
+            // The nickname the others see, kept for next time (stage 10)
+            VisualElement nameRow = Ui.Add(target, "lan-row");
+            Ui.AddLabel(nameRow, "Your name", "lan-name-label");
+            var nameField = new TextField { name = "lan-name", value = MatchSettings.Nickname, maxLength = MatchSettings.NicknameMax };
+            nameField.AddToClassList("lan-address");
+            nameField.RegisterValueChangedCallback(change => MatchSettings.SetNickname(change.newValue));
+            nameField.RegisterCallback<FocusOutEvent>(_ => nameField.SetValueWithoutNotify(MatchSettings.Nickname));
+            nameRow.Add(nameField);
             Ui.AddButton(target, "lan-host", "Host a game", "menu-button", HostLan);
             string addresses = string.Join("  or  ", NetSession.LocalAddresses());
             Ui.AddLabel(target, addresses.Length > 0 ? $"This computer: {addresses}" : "This computer has no network address", "lan-address-label").name = "lan-own-address";
@@ -107,6 +116,13 @@ namespace MarsGame
             Ui.AddButton(row, "lan-join", "Join", "menu-button", () => JoinLan(lanAddress.value));
             lanStatus = Ui.AddLabel(target, LanLobby.Status, "lan-status");
             lanStatus.name = "lan-guest-status";
+            // Ready: the host's countdown begins when every player has pressed it (stage 10)
+            lanReady = Ui.AddButton(target, "lan-ready", "Ready", "menu-button", () =>
+            {
+                LanLobby.SetReady(!LanLobby.GuestReady);
+                shownLobby = -1;
+            });
+            Ui.Show(lanReady, false);
             // With three or four players a guest picks a faction of their own
             lanFactions = Ui.Add(target, "setup-row");
             for (int i = 0; i <= 2; i++)
@@ -161,6 +177,13 @@ namespace MarsGame
             if (lanGames == null || Time.unscaledTime < nextLanRefresh) return;
             nextLanRefresh = Time.unscaledTime + 0.5f;
             if (lanStatus != null) lanStatus.text = LanLobby.Status;
+            if (lanReady != null)
+            {
+                bool seated = NetSession.IsGuest && LanLobby.GuestSeat > 0 && !LanLobby.StartPending;
+                Ui.Show(lanReady, seated);
+                lanReady.text = LanLobby.GuestReady ? "✓ Ready · press to take back" : "Ready";
+                lanReady.EnableInClassList("setup-choice-on", LanLobby.GuestReady);
+            }
             if (lanFactions != null && shownLobby != LanLobby.Version)
             {
                 shownLobby = LanLobby.Version;

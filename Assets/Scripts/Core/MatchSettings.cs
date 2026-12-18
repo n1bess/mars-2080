@@ -5,7 +5,7 @@ namespace MarsGame
 {
     public enum SeatKind { Closed, Human, Ai }
 
-    /// <summary>One of the four places at the table: who plays it and with whom (stage 9).</summary>
+    /// <summary>One of the eight places at the table: who plays it and with whom (stages 9 and 10).</summary>
     public sealed class Seat
     {
         public SeatKind Kind;
@@ -17,8 +17,11 @@ namespace MarsGame
         /// <summary>Null picks one at random when the match starts.</summary>
         public Faction? Faction;
 
-        /// <summary>1 to 4; seats with the same number start as allies.</summary>
+        /// <summary>1 to 8; seats with the same number start as allies.</summary>
         public int Team;
+
+        /// <summary>A LAN player's nickname, already cleaned; empty for AI seats and offline matches.</summary>
+        public string Nickname = "";
     }
 
     public enum Difficulty { Easy, Normal, Hard }
@@ -32,7 +35,7 @@ namespace MarsGame
     /// <summary>Choices made on the settings screen before a match. They survive "Play again".</summary>
     public static class MatchSettings
     {
-        public const int MaxSeats = 4;
+        public const int MaxSeats = 8;
 
         /// <summary>Seat 0 is the player on this computer; seat 1 the first opponent (AI or the LAN guest).</summary>
         public static readonly Seat[] Seats =
@@ -41,6 +44,10 @@ namespace MarsGame
             new Seat { Kind = SeatKind.Ai, Team = 2 },
             new Seat { Kind = SeatKind.Closed, Team = 3 },
             new Seat { Kind = SeatKind.Closed, Team = 4 },
+            new Seat { Kind = SeatKind.Closed, Team = 5 },
+            new Seat { Kind = SeatKind.Closed, Team = 6 },
+            new Seat { Kind = SeatKind.Closed, Team = 7 },
+            new Seat { Kind = SeatKind.Closed, Team = 8 },
         };
 
         public static readonly Color[] SeatColors =
@@ -49,11 +56,73 @@ namespace MarsGame
             new Color(0.78f, 0.13f, 0.08f),
             new Color(0.12f, 0.6f, 0.24f),
             new Color(0.9f, 0.66f, 0.06f),
+            // Stage 10: colours that stand out on the red ground and from the first four
+            new Color(0.52f, 0.22f, 0.86f),
+            new Color(0.06f, 0.72f, 0.74f),
+            new Color(0.95f, 0.32f, 0.66f),
+            new Color(0.93f, 0.93f, 0.9f),
         };
 
-        static readonly string[] seatNames = { "Blue", "Red", "Green", "Yellow" };
+        static readonly string[] seatNames = { "Blue", "Red", "Green", "Yellow", "Violet", "Turquoise", "Pink", "White" };
 
+        /// <summary>The seat's colour: "Red".</summary>
         public static string SeatName(int seat) => seatNames[seat];
+
+        /// <summary>
+        /// The name players read in the match: "Anna (Red)" for a LAN player with a nickname, "AI Red" for an AI
+        /// seat, otherwise the colour (stage 10).
+        /// </summary>
+        public static string DisplayName(int seat)
+        {
+            Seat data = Seats[seat];
+            if (!string.IsNullOrEmpty(data.Nickname)) return $"{data.Nickname} ({seatNames[seat]})";
+            return data.Kind == SeatKind.Ai ? $"AI {seatNames[seat]}" : seatNames[seat];
+        }
+
+        public const int NicknameMin = 2, NicknameMax = 16;
+
+        /// <summary>
+        /// A nickname as it may show: letters, digits, spaces and a few marks, at most 16 characters. Anything that
+        /// could change the screen, such as markup or control characters, is dropped. Too short gives "".
+        /// </summary>
+        public static string CleanNickname(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var clean = new System.Text.StringBuilder(NicknameMax);
+            foreach (char c in text)
+            {
+                if (clean.Length >= NicknameMax) break;
+                bool allowed = char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_' || c == '.' || c == '\'';
+                if (!allowed || char.IsSurrogate(c)) continue;
+                if (c == ' ' && (clean.Length == 0 || clean[clean.Length - 1] == ' ')) continue;
+                clean.Append(c);
+            }
+            string name = clean.ToString().Trim();
+            return name.Length >= NicknameMin ? name : "";
+        }
+
+        /// <summary>This computer's nickname for LAN games: the computer's name at first, then what the player typed.</summary>
+        public static string Nickname
+        {
+            get
+            {
+                if (nickname != null) return nickname;
+                string saved = CleanNickname(PlayerPrefs.GetString("nickname", ""));
+                if (saved.Length == 0) saved = CleanNickname(Environment.MachineName);
+                return nickname = saved.Length > 0 ? saved : "Player";
+            }
+        }
+
+        static string nickname;
+
+        /// <summary>Sets the nickname; tests leave the player's saved one alone.</summary>
+        public static void SetNickname(string text, bool save = true)
+        {
+            string clean = CleanNickname(text);
+            if (clean.Length == 0) return;
+            nickname = clean;
+            if (save) PlayerPrefs.SetString("nickname", clean);
+        }
 
         /// <summary>The first opponent's difficulty (seat 1).</summary>
         public static Difficulty Difficulty
@@ -90,8 +159,14 @@ namespace MarsGame
 
         public static int PlayerCount => ActiveSeats().Length;
 
-        /// <summary>Three or four players: always the large map with the starts in the four corners.</summary>
+        /// <summary>Three or more players: the large map with the starts in the four corners, or from five on the huge map.</summary>
         public static bool FourCorners => PlayerCount >= 3;
+
+        /// <summary>Five to eight players: the huge map with the starts in a ring (stage 10).</summary>
+        public static bool Huge => PlayerCount >= 5;
+
+        /// <summary>Minutes until the score decides: 45 on the small map, 90 on the large and 120 on the huge one.</summary>
+        public static int ScoreMinutes => Huge ? 120 : LargeMap || FourCorners ? 90 : 45;
 
         static readonly bool[] paths = { true, true, true, true };
 
@@ -146,7 +221,7 @@ namespace MarsGame
             VictoryPath.Annihilation => FourCorners ? "Destroy every enemy Command Center" : "Destroy the enemy Command Center",
             VictoryPath.Terraforming => "Complete the Terraforming Tower and hold it for 5 minutes",
             VictoryPath.IceFields => "Hold more than half of the ice fields for 6 minutes",
-            _ => FourCorners ? "After 90 minutes the highest score wins; allies add up" : LargeMap ? "After 90 minutes the higher score wins" : "After 45 minutes the higher score wins",
+            _ => FourCorners ? $"After {ScoreMinutes} minutes the highest score wins; allies add up" : $"After {ScoreMinutes} minutes the higher score wins",
         };
     }
 }

@@ -76,13 +76,24 @@ namespace MarsGame
                 foreach (Building building in colony.Buildings) building.SeenBy = 0;
             }
 
+            // Each unit and building marks the enemies within its sight. The work grows with the units near each
+            // other, not with every unit against every unit, which eight armies could not afford (stage 10)
+            foreach (Unit looker in units.Units)
+            {
+                if (looker.Owner == null) continue;
+                Mark(looker.Owner, looker.Position, looker.Sight);
+            }
+            foreach (Colony viewer in colonies)
+            {
+                foreach (Building building in viewer.Buildings)
+                {
+                    if (building.IsFinished) Mark(viewer, building.Position, building.Sight + building.Type.OuterRadius);
+                }
+            }
+
             foreach (Colony viewer in colonies)
             {
                 int bit = 1 << viewer.Team;
-                foreach (Unit unit in units.Units)
-                {
-                    if (!Diplomacy.Allied(unit.Owner, viewer) && Sees(viewer, unit)) unit.SeenBy |= bit;
-                }
                 foreach (Colony other in colonies)
                 {
                     if (Diplomacy.Allied(other, viewer)) continue;
@@ -120,9 +131,26 @@ namespace MarsGame
         /// <summary>Test pictures only: draw everything, the rules of sight stay untouched.</summary>
         public static bool ShowAll;
 
-        bool Sees(Colony viewer, ITarget target)
+        readonly List<Unit> nearby = new List<Unit>();
+        readonly List<Unit> candidates = new List<Unit>();
+
+        /// <summary>The enemy units within sight of one viewer's eye are seen by that viewer.</summary>
+        void Mark(Colony viewer, Vector3 eye, float sight)
         {
-            foreach (Unit unit in units.Units)
+            int bit = 1 << viewer.Team;
+            units.Near(eye, sight + UnitManager.UnitReach, nearby);
+            foreach (Unit unit in nearby)
+            {
+                if ((unit.SeenBy & bit) != 0 || Diplomacy.Allied(unit.Owner, viewer)) continue;
+                if (unit.EdgeDistance(eye) <= sight) unit.SeenBy |= bit;
+            }
+        }
+
+        /// <summary>A building is seen when one of the viewer's units or buildings has it within sight.</summary>
+        bool Sees(Colony viewer, Building target)
+        {
+            units.Near(target.Position, units.LargestSight + target.Type.OuterRadius + 1f, nearby);
+            foreach (Unit unit in nearby)
             {
                 if (unit.Owner == viewer && target.EdgeDistance(unit.Position) <= unit.Sight) return true;
             }
@@ -143,7 +171,8 @@ namespace MarsGame
         {
             ITarget best = null;
             float bestScore = float.MaxValue;
-            foreach (Unit unit in units.Units)
+            units.Near(from, radius + UnitManager.UnitReach, candidates);
+            foreach (Unit unit in candidates)
             {
                 if (!Diplomacy.Hostile(unit.Owner, me) || unit.Inside != null || !Targets.Visible(unit, me)) continue;
                 if (weapon != null && !weapon.CanHit(unit.Armor)) continue;

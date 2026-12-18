@@ -283,3 +283,14 @@ and `-duel "Faction,Faction,Personality,Personality,Difficulty,Seed"` (`Core/Pla
 - [x] SBOM lists the Linux runtime files (UnityPlayer.so, Mono, libdecor)
 - [ ] Not yet tested on Linux: needs a Linux computer
 - [x] Version 0.9.0 RC3
+
+## Stage 10: up to eight players, huge map, nicknames 18.12.2026
+First change request for the public release candidate.
+- [x] Eight seats (human, AI or closed), team numbers 1–8, colours violet, turquoise, pink and white; saves keep eight seats, older saves still load
+- [x] Huge map 592 m for five to eight players: eight starts in a ring (170 m between neighbours), everything eightfold, 17 ice fields with 9 to win, 120 minutes on points
+- [x] Performance: eight full armies (1200 units) ran at 1 fps because sight and target searches compared every unit with every other. A grid of 16 m cells (`UnitManager.Near`) brings it to 83 fps in the fight, so the unit limit stays
+- [x] Steam vents: RC3 had none on many corner maps (the rocks left no room for four copies at once). Missing vents now go on cleared, levelled ground; the ring places its vents before the deposits. Maps that had their vents are unchanged
+- [x] LAN: up to seven guests, nicknames (cleaned by the host), Ready for every guest, a five-second countdown when everyone is ready; any change of the settings takes back every ready
+- [x] Tests: `-eight` (seats, ring, ice fields, diplomacy, save, performance with seven AIs and eight armies), `lan.ps1 -Eight` (host and seven guests), LAN tests with nicknames, ready and countdown
+- [x] `Tools/lan-linux.ps1`: LAN match between the Windows and the Linux test version, the Linux one in WSL
+- [ ] Linux test in WSL: waits for a restart after the WSL installation

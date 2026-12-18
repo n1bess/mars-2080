@@ -12,7 +12,7 @@ namespace MarsGame
     public static class BuildInfo
     {
         /// <summary>Raise with every build handed out; also the Windows file version (PlayerSettings.bundleVersion).</summary>
-        public const string Version = "0.9.0-rc3";
+        public const string Version = "0.9.0-rc4";
 
         /// <summary>Resources file the build step writes, "yyyyMMdd-HHmm".</summary>
         public const string StampResource = "BuildStamp";

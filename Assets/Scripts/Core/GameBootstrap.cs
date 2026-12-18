@@ -66,9 +66,9 @@ namespace MarsGame
             requestedSeed = null;
             bool loading = SaveGame.Pending != null;
             if (loading) SaveGame.ApplySettings();
-            // Three or four players always play the large map with the starts in the corners
+            // Three or four players always play the large map with the starts in the corners, five to eight the huge one
             MapData.SetPlayers(MatchSettings.PlayerCount);
-            MapData.SetSize((MatchSettings.LargeMap || MatchSettings.FourCorners) && !MatchSettings.Practice);
+            MapData.SetSize((MatchSettings.LargeMap || MatchSettings.FourCorners) && !MatchSettings.Practice, MatchSettings.Huge && !MatchSettings.Practice);
             MapData.SetResources(MatchSettings.PlentyResources && !MatchSettings.Practice);
 
             NetIds.Reset();
@@ -539,6 +539,7 @@ namespace MarsGame
         {
             if (MatchSettings.LargeMap == large || (!large && MatchSettings.FourCorners)) return;
             MatchSettings.LargeMap = large;
+            LanLobby.SettingsChanged();
             RequestMap(Map.Seed);
             LoadAgain();
         }
@@ -559,6 +560,7 @@ namespace MarsGame
         {
             if (MatchSettings.PlentyResources == plenty) return;
             MatchSettings.PlentyResources = plenty;
+            LanLobby.SettingsChanged();
             RequestMap(Map.Seed);
             LoadAgain();
         }

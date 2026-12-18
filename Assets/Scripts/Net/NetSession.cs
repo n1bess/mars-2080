@@ -15,7 +15,7 @@ namespace MarsGame
     /// <summary>Kinds of messages between the computers.</summary>
     public enum NetMessage : byte
     {
-        Hello = 1,      // guest → host: wants to play (version, token)
+        Hello = 1,      // guest → host: wants to play (version, token, nickname)
         Start = 2,      // host → guest: match settings and seats, load the map
         Ready = 3,      // guest → host: map loaded
         Snapshot = 4,   // host → guest: state of the world
@@ -27,6 +27,7 @@ namespace MarsGame
         Lobby = 10,     // host → guest: the seats before the match
         Refuse = 11,    // host → guest: no seat (full, started, other version)
         Choose = 12,    // guest → host: the guest's faction
+        GetReady = 13,  // guest → host: ready to start, or not any more (stage 10)
     }
 
     /// <summary>One connection: on the host one per guest, on a guest the one to the host.</summary>
@@ -191,6 +192,7 @@ namespace MarsGame
                 {
                     writer.Write(BuildInfo.Id);
                     writer.Write(Token);
+                    writer.Write(RawNicknameForTest ?? MatchSettings.Nickname);
                 });
                 return true;
             }
@@ -331,6 +333,12 @@ namespace MarsGame
             foreach (NetPeer peer in targets) Write(peer, data);
         }
 
+        /// <summary>Tests: a nickname sent as it is, to check that the host cleans what it receives.</summary>
+        public static string RawNicknameForTest;
+
+        /// <summary>Size in bytes of the last message packed, for the snapshot measurement in the LAN tests.</summary>
+        public static int LastPacked { get; private set; }
+
         static byte[] Pack(NetMessage kind, Action<BinaryWriter> write)
         {
             using var buffer = new MemoryStream();
@@ -342,6 +350,7 @@ namespace MarsGame
             }
             byte[] data = buffer.ToArray();
             BitConverter.GetBytes(data.Length - 4).CopyTo(data, 0);
+            LastPacked = data.Length;
             return data;
         }
 
@@ -430,8 +439,11 @@ namespace MarsGame
         /// <summary>How many connections this session has had.</summary>
         public int Connections { get; private set; }
 
-        /// <summary>More connections than seats are refused at once, so nobody can tie up the host with them.</summary>
-        const int MaxConnections = 8;
+        /// <summary>
+        /// More connections than seats are refused at once, so nobody can tie up the host with them: seven guests
+        /// at most (stage 10), plus room for players coming back after a drop.
+        /// </summary>
+        const int MaxConnections = 12;
 
         /// <summary>Seconds a new connection has to say hello and take a seat.</summary>
         const float HelloSeconds = 20f;

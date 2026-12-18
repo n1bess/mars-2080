@@ -58,7 +58,7 @@ namespace MarsGame
         public const float TerraformHoldSeconds = 300f;
         public const float IceHoldSeconds = 360f;
         /// <summary>When the score decides: after 45 minutes on the small map, 90 on the large one.</summary>
-        public static float ScoreSeconds => MapData.Large ? 5400f : 2700f;
+        public static float ScoreSeconds => MapData.Huge ? 7200f : MapData.Large ? 5400f : 2700f;
         public static int ScoreMinutes => Mathf.RoundToInt(ScoreSeconds / 60f);
         public const float IceRadius = 20f;
         /// <summary>Ice fields to hold for the ice victory: more than half of them.</summary>

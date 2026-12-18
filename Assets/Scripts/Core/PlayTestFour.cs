@@ -75,7 +75,7 @@ namespace MarsGame
             Check("Three AI opponents", game.Ais.Count == 3, game.Ais.Count);
             var names = new List<string>();
             foreach (Colony colony in game.Colonies) names.Add(colony.Name);
-            Check("Seat names Blue, Red, Green, Yellow", string.Join(",", names) == "Blue,Red,Green,Yellow", string.Join(",", names));
+            Check("Seat names Blue, AI Red, AI Green, AI Yellow", string.Join(",", names) == "Blue,AI Red,AI Green,AI Yellow", string.Join(",", names));
             Check("Seat colours differ", Seated(2).Color != Seated(3).Color && Seated(0).Color != Seated(1).Color, Seated(2).Color);
 
             // The starts sit in the four corners, each a quarter turn from the next
@@ -107,6 +107,8 @@ namespace MarsGame
                 if (node.Kind == ResourceKind.Silicon) silicon++;
             }
             Check("Iron and silicon come in fours", iron % 4 == 0 && silicon % 4 == 0 && silicon > 0, $"{iron} iron, {silicon} silicon");
+            // RC3 had no vents on many corner maps: the rocks left no room for all four copies (fixed in stage 10)
+            Check("Steam vents in fours", game.Map.Vents.Count >= 4 && game.Map.Vents.Count % 4 == 0, game.Map.Vents.Count);
             bool connected = true;
             for (int i = 1; i < 4; i++) connected &= NavigationMap.AreConnected(game.Map.Starts[0], game.Map.Starts[i]);
             Check("Every base reaches every other", connected, connected);

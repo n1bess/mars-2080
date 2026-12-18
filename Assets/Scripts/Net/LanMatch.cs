@@ -6,8 +6,9 @@ using UnityEngine;
 namespace MarsGame
 {
     /// <summary>
-    /// Getting into a LAN match. The host opens up to three seats for players; each guest that says hello takes the
-    /// first open one and sees who else is there. With the start the guests take over the host's settings and seats
+    /// Getting into a LAN match. The host opens up to seven seats for players; each guest that says hello with its
+    /// nickname takes the first open one and sees who else is there. When every guest is ready and the host has
+    /// pressed Start Match, a short countdown runs for all, then the match starts (stage 10). With the start the guests take over the host's settings and seats
     /// and load the same map. A guest that comes back after a drop gets its seat back by its token.
     /// Lives as long as the session, across scene loads.
     /// </summary>
@@ -22,7 +23,17 @@ namespace MarsGame
         /// <summary>The address the guest joined, for coming back after a drop.</summary>
         public static string HostAddress;
 
-        public static string Status { get; private set; } = "";
+        /// <summary>What the LAN screens show. A seated guest's lobby text is made fresh, so its countdown runs.</summary>
+        public static string Status
+        {
+            get => NetSession.IsGuest && GuestSeat >= 0 && !StartPending ? LobbyText() : status;
+            private set => status = value;
+        }
+
+        static string status = "";
+
+        /// <summary>Seconds of the start countdown (stage 10).</summary>
+        public const float CountdownSeconds = 5f;
 
         /// <summary>Counts every change of seats and players, so the screens know when to redraw.</summary>
         public static int Version { get; private set; }
@@ -42,6 +53,31 @@ namespace MarsGame
         public static readonly bool[] LobbyFilled = new bool[MatchSettings.MaxSeats];
         public static readonly int[] LobbyTeams = new int[MatchSettings.MaxSeats];
         public static readonly int[] LobbyFactions = new int[MatchSettings.MaxSeats];
+        public static readonly string[] LobbyNames = new string[MatchSettings.MaxSeats];
+        public static readonly bool[] LobbyReady = new bool[MatchSettings.MaxSeats];
+
+        /// <summary>Guest: when the host's countdown ends, in unscaled time; 0 while none runs.</summary>
+        static float guestCountdownEnd;
+
+        /// <summary>Guest: the host has this guest as ready.</summary>
+        public static bool GuestReady => GuestSeat > 0 && LobbyReady[GuestSeat];
+
+        /// <summary>Seconds left of the start countdown, on host and guest; 0 while none runs.</summary>
+        public static float CountdownLeft
+        {
+            get
+            {
+                float end = NetSession.IsHost ? countdownEnd : guestCountdownEnd;
+                return end > 0f ? Mathf.Max(0.01f, end - Time.unscaledTime) : 0f;
+            }
+        }
+
+        /// <summary>Guest: ready to start, or not any more.</summary>
+        public static void SetReady(bool ready)
+        {
+            if (!NetSession.IsGuest || NetSession.Current == null || GuestSeat < 0) return;
+            NetSession.Current.Send(NetMessage.GetReady, writer => writer.Write(ready));
+        }
 
         // ---- Guest ----
 
@@ -80,8 +116,11 @@ namespace MarsGame
                         LobbyTeams[i] = reader.ReadInt32();
                         LobbyFactions[i] = reader.ReadInt32();
                         LobbyFilled[i] = reader.ReadBoolean();
+                        LobbyNames[i] = MatchSettings.CleanNickname(reader.ReadString());
+                        LobbyReady[i] = reader.ReadBoolean();
                     }
-                    Status = LobbyText();
+                    float countdown = Mathf.Clamp(reader.ReadSingle(), 0f, CountdownSeconds);
+                    guestCountdownEnd = countdown > 0f ? Time.unscaledTime + countdown : 0f;
                     Version++;
                     break;
                 case NetMessage.Refuse:
@@ -114,26 +153,32 @@ namespace MarsGame
             }
         }
 
-        /// <summary>Guest: "You are Red" and who sits where.</summary>
+        /// <summary>Guest: "You are Anna (Red)", who sits where and who is ready.</summary>
         static string LobbyText()
         {
             if (GuestSeat < 0) return "Connected. Waiting for a seat";
             var seats = new List<string>();
             for (int i = 0; i < MatchSettings.MaxSeats; i++)
             {
-                string name = MatchSettings.SeatName(i);
+                string colour = MatchSettings.SeatName(i);
+                string name = string.IsNullOrEmpty(LobbyNames[i]) ? colour : $"{LobbyNames[i]} ({colour})";
                 switch (LobbyKinds[i])
                 {
                     case SeatKind.Closed: continue;
-                    case SeatKind.Ai: seats.Add($"{name}: AI"); break;
+                    case SeatKind.Ai: seats.Add($"AI {colour}"); break;
                     default:
-                        seats.Add(i == 0 ? $"{name}: host" : i == GuestSeat ? $"{name}: you" : LobbyFilled[i] ? $"{name}: player" : $"{name}: open");
+                        string state = !LobbyFilled[i] ? "open" : LobbyReady[i] ? "ready ✓" : i == 0 ? "host" : "not ready";
+                        seats.Add($"{name}: {(i == GuestSeat ? "you, " : "")}{state}");
                         break;
                 }
             }
             string team = $"team {LobbyTeams[GuestSeat]}";
+            float left = CountdownLeft;
+            string what = left > 0f ? $"The match starts in {Mathf.CeilToInt(left)}"
+                : GuestReady ? "You are ready. Waiting for the others and the host"
+                : "Press Ready when you are";
             string faction = GuestPicksFaction ? "Pick your faction below" : "With two players you play the other faction";
-            return $"You are {MatchSettings.SeatName(GuestSeat)}, {team}. Waiting for the host to start the match\n{string.Join("  ·  ", seats)}\n{faction}";
+            return $"You are {MatchSettings.SeatName(GuestSeat)}, {team}. {what}\n{string.Join("  ·  ", seats)}\n{faction}";
         }
 
         static void ReadStart(BinaryReader reader)
@@ -152,8 +197,10 @@ namespace MarsGame
                 seat.Team = reader.ReadInt32();
                 int faction = reader.ReadInt32();
                 seat.Faction = faction >= 0 ? (Faction)faction : (Faction?)null;
+                seat.Nickname = MatchSettings.CleanNickname(reader.ReadString());
             }
             GuestSeat = reader.ReadInt32();
+            guestCountdownEnd = 0f;
             NetSession.SetGuestTeam(Array.IndexOf(MatchSettings.ActiveSeats(), GuestSeat));
             MatchSettings.Practice = false;
             MatchSettings.SkipSetup = false;
@@ -170,7 +217,9 @@ namespace MarsGame
         {
             NetSearchStop();
             tokens.Clear();
+            ClearReady();
             Started = false;
+            MatchSettings.Seats[0].Nickname = MatchSettings.Nickname;
             // A LAN game waits for a second player on the second seat
             MatchSettings.Seats[1].Kind = SeatKind.Human;
             NetSession session = NetSession.Host(LoopbackOnly);
@@ -219,6 +268,87 @@ namespace MarsGame
         /// <summary>Host: every seat for a player has one; then the match can start.</summary>
         public static bool AllSeated => HumanSeats > 0 && JoinedPlayers == HumanSeats;
 
+        // ---- Ready and the countdown (stage 10) ----
+
+        static readonly bool[] ready = new bool[MatchSettings.MaxSeats];
+        static float countdownEnd;
+
+        /// <summary>Host: has pressed Start Match and waits for the others, or counts down.</summary>
+        public static bool HostReady { get; private set; }
+
+        /// <summary>Host: this guest has said it is ready.</summary>
+        public static bool IsReady(int seat) => seat > 0 && ready[seat] && Filled(seat);
+
+        /// <summary>Host: every seat for a player is taken and every guest is ready.</summary>
+        public static bool GuestsReady
+        {
+            get
+            {
+                if (!AllSeated) return false;
+                for (int i = 1; i < MatchSettings.MaxSeats; i++)
+                {
+                    if (MatchSettings.Seats[i].Kind == SeatKind.Human && !IsReady(i)) return false;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>Host: the guests not yet ready, by name.</summary>
+        public static List<string> NotReady()
+        {
+            var names = new List<string>();
+            for (int i = 1; i < MatchSettings.MaxSeats; i++)
+            {
+                if (MatchSettings.Seats[i].Kind == SeatKind.Human && Filled(i) && !ready[i]) names.Add(MatchSettings.DisplayName(i));
+            }
+            return names;
+        }
+
+        /// <summary>Host: Start Match pressed, or pressed again to take it back.</summary>
+        public static void SetHostReady(bool on)
+        {
+            HostReady = on;
+            SendLobby();
+        }
+
+        /// <summary>
+        /// Host, once a frame on the settings screen: runs the countdown while everyone is ready and stops it as
+        /// soon as someone is not. True when it has run out and the match must start now.
+        /// </summary>
+        public static bool TickCountdown()
+        {
+            if (!NetSession.IsHost || Started) return false;
+            bool everyone = HostReady && GuestsReady;
+            if (everyone && countdownEnd <= 0f)
+            {
+                countdownEnd = Time.unscaledTime + CountdownSeconds;
+                SendLobby();
+            }
+            else if (!everyone && countdownEnd > 0f)
+            {
+                countdownEnd = 0f;
+                SendLobby();
+            }
+            if (countdownEnd <= 0f || Time.unscaledTime < countdownEnd) return false;
+            countdownEnd = 0f;
+            return true;
+        }
+
+        /// <summary>Host: the settings changed, so everyone must look again: all ready falls back.</summary>
+        public static void SettingsChanged()
+        {
+            if (!NetSession.IsHost || Started) return;
+            ClearReady();
+            SendLobby();
+        }
+
+        static void ClearReady()
+        {
+            Array.Clear(ready, 0, ready.Length);
+            HostReady = false;
+            countdownEnd = 0f;
+        }
+
         static void OnHostMessage(NetMessage kind, BinaryReader reader, NetPeer peer)
         {
             switch (kind)
@@ -231,6 +361,10 @@ namespace MarsGame
                     MatchSettings.Seats[peer.Seat].Faction = faction >= 0 ? (Faction)faction : (Faction?)null;
                     SendLobby();
                     break;
+                case NetMessage.GetReady when !Started && peer.Seat > 0 && tokens.ContainsKey(peer.Seat):
+                    ready[peer.Seat] = reader.ReadBoolean();
+                    SendLobby();
+                    break;
                 case NetMessage.Bye when !Started:
                     Free(peer);
                     break;
@@ -241,6 +375,8 @@ namespace MarsGame
         {
             string version = reader.ReadString();
             string token = reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadString() : Guid.NewGuid().ToString("N");
+            // The nickname comes from another computer: only a short, clean name is kept (stage 10)
+            string nickname = reader.BaseStream.Position < reader.BaseStream.Length ? MatchSettings.CleanNickname(reader.ReadString()) : "";
             // Only the very same build plays together: the worlds must match to the last number
             if (version != BuildInfo.Id)
             {
@@ -263,7 +399,12 @@ namespace MarsGame
                 peer.Token = token;
                 peer.Seat = taken.Key;
                 if (Started) Rejoined?.Invoke(peer);
-                else SendLobby();
+                else
+                {
+                    ready[taken.Key] = false;
+                    if (nickname.Length > 0) MatchSettings.Seats[taken.Key].Nickname = nickname;
+                    SendLobby();
+                }
                 return;
             }
             if (Started)
@@ -284,7 +425,9 @@ namespace MarsGame
             tokens[seat] = token;
             peer.Token = token;
             peer.Seat = seat;
-            Status = $"{MatchSettings.SeatName(seat)} has joined";
+            ready[seat] = false;
+            MatchSettings.Seats[seat].Nickname = nickname;
+            Status = $"{MatchSettings.DisplayName(seat)} has joined";
             Debug.Log($"[Mars] LAN: a player joined as {MatchSettings.SeatName(seat)}");
             SendLobby();
         }
@@ -305,8 +448,10 @@ namespace MarsGame
         {
             if (peer.Seat > 0 && tokens.TryGetValue(peer.Seat, out string token) && token == peer.Token)
             {
+                Status = $"{MatchSettings.DisplayName(peer.Seat)} has left";
                 tokens.Remove(peer.Seat);
-                Status = $"{MatchSettings.SeatName(peer.Seat)} has left";
+                ready[peer.Seat] = false;
+                MatchSettings.Seats[peer.Seat].Nickname = "";
             }
             NetSession.Current?.Drop(peer);
             SendLobby();
@@ -321,8 +466,10 @@ namespace MarsGame
                 if (MatchSettings.Seats[seat].Kind == SeatKind.Human) continue;
                 NetPeer peer = PeerAt(seat);
                 tokens.Remove(seat);
+                MatchSettings.Seats[seat].Nickname = "";
                 if (peer != null) Refuse(peer, "The host has given your seat to the AI or closed it");
             }
+            ClearReady();
             SendLobby();
         }
 
@@ -333,6 +480,7 @@ namespace MarsGame
             Announce();
             NetSession session = NetSession.Current;
             if (!NetSession.IsHost || session == null) return;
+            float countdown = countdownEnd > 0f ? Mathf.Max(0.01f, countdownEnd - Time.unscaledTime) : 0f;
             foreach (NetPeer peer in session.Peers)
             {
                 if (peer.Seat < 0) continue;
@@ -343,11 +491,15 @@ namespace MarsGame
                     for (int i = 0; i < MatchSettings.MaxSeats; i++)
                     {
                         Seat data = MatchSettings.Seats[i];
+                        bool taken = i == 0 || tokens.ContainsKey(i);
                         writer.Write((byte)data.Kind);
                         writer.Write(data.Team);
                         writer.Write(data.Faction.HasValue ? (int)data.Faction.Value : -1);
-                        writer.Write(i == 0 || tokens.ContainsKey(i));
+                        writer.Write(taken);
+                        writer.Write(taken && data.Kind == SeatKind.Human ? data.Nickname ?? "" : "");
+                        writer.Write(i == 0 ? HostReady : ready[i]);
                     }
+                    writer.Write(countdown);
                 });
             }
         }
@@ -383,6 +535,7 @@ namespace MarsGame
                 Colony colony = null;
                 foreach (Colony candidate in game.Colonies) if (candidate.Seat == i) colony = candidate;
                 writer.Write(colony != null ? (int)colony.Faction : -1);
+                writer.Write(seat.Kind == SeatKind.Human ? seat.Nickname ?? "" : "");
             }
             writer.Write(peer.Seat);
         }
@@ -391,12 +544,15 @@ namespace MarsGame
         public static void Reset()
         {
             tokens.Clear();
+            ClearReady();
             Started = false;
             StartPending = false;
             GuestSeat = -1;
-            for (int i = 1; i < MatchSettings.MaxSeats; i++)
+            guestCountdownEnd = 0f;
+            for (int i = 0; i < MatchSettings.MaxSeats; i++)
             {
-                if (MatchSettings.Seats[i].Kind == SeatKind.Human) MatchSettings.Seats[i].Kind = SeatKind.Ai;
+                MatchSettings.Seats[i].Nickname = "";
+                if (i > 0 && MatchSettings.Seats[i].Kind == SeatKind.Human) MatchSettings.Seats[i].Kind = SeatKind.Ai;
             }
         }
     }
@@ -425,6 +581,9 @@ namespace MarsGame
         public bool TookOver(int seat) => takenOver.Contains(seat);
 
         public int SnapshotsSent { get; private set; }
+
+        /// <summary>The largest snapshot sent so far, in bytes (stage 10: eight colonies at their unit limit).</summary>
+        public int LargestSnapshot { get; private set; }
         public int SnapshotsApplied { get; private set; }
 
         static LanMatch current;
@@ -493,7 +652,7 @@ namespace MarsGame
         }
 
         /// <summary>"The other player" with two players, else the seat's colour.</summary>
-        string Who(int seat) => game.Colonies.Count <= 2 ? "The other player" : MatchSettings.SeatName(seat);
+        string Who(int seat) => game.Colonies.Count <= 2 && string.IsNullOrEmpty(MatchSettings.Seats[seat].Nickname) ? "The other player" : MatchSettings.DisplayName(seat);
 
         // ---- Host ----
 
@@ -605,7 +764,7 @@ namespace MarsGame
             waitNotice = null;
             foreach (int seat in waitingSeats)
             {
-                waitNotice = $"Waiting for {(game.Colonies.Count <= 2 ? "the other player" : MatchSettings.SeatName(seat))} to load the map";
+                waitNotice = $"Waiting for {(game.Colonies.Count <= 2 && string.IsNullOrEmpty(MatchSettings.Seats[seat].Nickname) ? "the other player" : MatchSettings.DisplayName(seat))} to load the map";
                 break;
             }
             if (lossNotice != null || waitNotice != null)
@@ -830,6 +989,7 @@ namespace MarsGame
                     writer.Write(building.TrainingProgress);
                 }
             });
+            LargestSnapshot = Mathf.Max(LargestSnapshot, NetSession.LastPacked);
         }
 
         static int IdOf(ITarget target) => target is Unit unit ? unit.NetId : target is Building building ? building.NetId : -1;

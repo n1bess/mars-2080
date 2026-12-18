@@ -8,7 +8,7 @@ the planet, against the AI or against friends on the local network.
 
 ![A colony at dawn](Docs/screenshots/colony.jpg)
 
-> **Status:** release candidate 0.9.0 RC3. The game is complete and playable; it is being tested before 1.0.
+> **Status:** release candidate 0.9.0 RC4. The game is complete and playable; it is being tested before 1.0.
 
 ## Features
 
@@ -26,9 +26,9 @@ the planet, against the AI or against friends on the local network.
   that ground drones and silence turrets
 - **AI opponent** in three levels (Easy, Normal, Hard) and three personalities (aggressive, economic,
   fortress builder). It plays by your rules, without extra resources or sight through the fog of war
-- **Up to four players** on the local network (LAN), mixing humans and AI seats, with alliances
+- **Up to eight players** on the local network (LAN) or offline against up to seven AIs, mixing humans and AI seats, with alliances
   set before the match or offered during it, a shared view and a shared victory
-- **Randomly generated maps**, small for two players or large with four corners
+- **Randomly generated maps**: small for two players, large with four corners for three or four, and huge with a ring of eight bases for five to eight
 - **Tutorial** on its own practice map, plus a Field Guide that explains every unit, building and research
 - **Generated audio:** music and sound effects are synthesised in code
 - Save and load, autosave, three graphics levels, adjustable game speed
@@ -72,10 +72,16 @@ tested on Linux yet. Please report what you find.
 ### LAN games
 
 One player chooses *LAN Game → Host a game*. The others find the game in the list, or type the host's IP address and choose *Join*.
+Everyone types a short nickname first; the others see it next to the colour, such as "Anna (Turquoise)". In the lobby each
+player presses *Ready*. When everyone is ready and the host has pressed *Start Match*, the match starts after a five-second countdown.
 All players need exactly the same version. The start page shows the version and build time at the bottom.
 Windows and Linux players of the same release can play together.
 When asked, allow the game through the Windows firewall. On Linux, open the ports if a firewall is active. The game uses TCP port 47820 for the match and UDP port 47821
 to announce games on the local network. LAN traffic is not encrypted, so play on networks you trust.
+
+Up to eight players fit in one game; from five players on the match is played on the huge map. The host's
+computer runs every colony and every AI, while the other computers only display the match, so for big games
+the fastest computer should host.
 
 ### Controls
 
@@ -131,10 +137,11 @@ The test version contains automated play tests. They start real matches, steer t
 keyboard input, check the results and take screenshots. The release version contains none of this code.
 
 ```powershell
-.\Tools\test.ps1                      # all modes: final, four, weather, expansion, full, combat, ai (~45 min)
+.\Tools\test.ps1                      # all modes: final, four, eight, weather, expansion, full, combat, ai (~55 min)
 .\Tools\test.ps1 -Modes combat,final  # selected modes
 .\Tools\lan.ps1                       # LAN match, host and guest on this computer
 .\Tools\lan.ps1 -Four                 # four seats: host, two guests and an AI
+.\Tools\lan.ps1 -Eight                # eight seats on the huge map: host and seven guests (needs a strong computer)
 .\Tools\fuzz.ps1                      # malformed network traffic against a running LAN host (run with lan.ps1)
 .\Tools\balance.ps1                   # unit fights and nine AI-against-AI matches (~1 h)
 ```

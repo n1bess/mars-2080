@@ -41,12 +41,14 @@ namespace MarsGame
 
             GameBootstrap.RequestMap(FixedSeed);
             // The older tests need the dormant outpost; -ai plays against the real opponent from the settings screen on
-            // -four plays four colonies against each other with the real AIs (stage 9)
-            bool four = Array.IndexOf(arguments, "-four") >= 0;
+            // -four plays four colonies against each other with the real AIs (stage 9), -eight eight on the huge map (stage 10)
+            bool eight = Array.IndexOf(arguments, "-eight") >= 0;
+            bool four = Array.IndexOf(arguments, "-four") >= 0 || eight;
             bool duel = SetUpDuel(arguments);
             bool ai = Array.IndexOf(arguments, "-ai") >= 0 || four || duel;
             MatchSettings.DormantOpponent = !ai;
-            if (four) SeatFour();
+            if (eight) SeatEight();
+            else if (four) SeatFour();
             // The older tests expect steady sunshine; the AI match runs through day and night
             DayCycle.Paused = !ai;
             // Storms only come when a test asks for them, except in the AI match
@@ -87,6 +89,7 @@ namespace MarsGame
             game = FindAnyObjectByType<GameBootstrap>();
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-gallery") >= 0) yield return Gallery();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-speed") >= 0) yield return Performance();
+            else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-eight") >= 0) yield return EightPlayers();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-four") >= 0) yield return FourPlayers();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-ai") >= 0) yield return showcase ? AiShowcase() : AiMatch();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-expansion") >= 0) yield return Expansion();

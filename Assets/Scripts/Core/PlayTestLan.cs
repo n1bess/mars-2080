@@ -19,7 +19,7 @@ namespace MarsGame
         const int Seed = 2080;
         readonly List<string> report = new List<string>();
         string folder;
-        bool host, four;
+        bool host, four, eight;
         int failures, errors;
         GameBootstrap game;
 
@@ -42,12 +42,20 @@ namespace MarsGame
             // The host opens before the scene, so the settings screen is the LAN one
             // -lan4: Blue (host) and Green as one team, Red a second player, Yellow an AI (stage 9b)
             bool four = Array.IndexOf(arguments, "-lan4") >= 0;
-            if (isHost && four) SeatFour();
+            // -lan8: eight players on the huge map, Blue (host) and Violet as one team (stage 10)
+            bool eight = Array.IndexOf(arguments, "-lan8") >= 0;
+            if (isHost && eight) SeatEight();
+            else if (isHost && four) SeatFour();
+            // Nicknames for the test, without touching the player's saved one. The guests send theirs with markup
+            // and a control character, which the host must clean away (stage 10)
+            MatchSettings.SetNickname(isHost ? "Host" : "Guest", false);
+            if (!isHost) NetSession.RawNicknameForTest = $"<b>Guest</b>\u0007{System.Diagnostics.Process.GetCurrentProcess().Id % 1000}";
             if (isHost) LanLobby.Host();
             var runner = new GameObject("LAN test").AddComponent<PlayTestLan>();
             runner.folder = arguments[index + 2];
             runner.host = isHost;
             runner.four = four;
+            runner.eight = eight;
             DontDestroyOnLoad(runner.gameObject);
         }
 
@@ -58,7 +66,8 @@ namespace MarsGame
             Log($"LAN test as {(host ? "host" : "guest")}");
             yield return new WaitForSecondsRealtime(2f);
             game = FindAnyObjectByType<GameBootstrap>();
-            if (four) yield return host ? Host4() : Guest4();
+            if (eight) yield return host ? Host8() : Guest8();
+            else if (four) yield return host ? Host4() : Guest4();
             else if (host) yield return Host();
             else yield return Guest();
             Log(failures == 0 && errors == 0 ? "RESULT: all passed" : $"RESULT: {failures} failed, {errors} errors");
@@ -70,6 +79,53 @@ namespace MarsGame
             else System.Diagnostics.Process.GetCurrentProcess().Kill();
         }
 
+        /// <summary>Guests stay ready in the lobby, unless a test takes it back on purpose.</summary>
+        bool keepReady = true;
+        float notReadySince = -1f, nextReady;
+
+        void Update()
+        {
+            if (host || !NetSession.IsGuest || LanLobby.GuestSeat <= 0 || LanLobby.StartPending || LanLobby.GuestReady)
+            {
+                notReadySince = -1f;
+                return;
+            }
+            // Like a player who reads the change first: ready again a moment later
+            if (notReadySince < 0f) notReadySince = Time.unscaledTime;
+            if (!keepReady || Time.unscaledTime < notReadySince + 1.5f || Time.unscaledTime < nextReady) return;
+            nextReady = Time.unscaledTime + 1f;
+            LanLobby.SetReady(true);
+        }
+
+        /// <summary>Host: every guest ready, Start Match, the countdown, the start.</summary>
+        IEnumerator StartAfterCountdown()
+        {
+            yield return Until(() => LanLobby.GuestsReady, 90f);
+            Check("Every guest is ready", LanLobby.GuestsReady, string.Join(", ", LanLobby.NotReady()));
+            CheckNicknames();
+            game.Hud.Setup.Confirm();
+            Check("Start Match makes the host ready and starts the countdown", LanLobby.HostReady && LanLobby.CountdownLeft > 0f, $"{LanLobby.CountdownLeft:0.0}");
+            float begun = Time.realtimeSinceStartup;
+            yield return Until(() => LanMatch.Current != null, 30f);
+            float took = Time.realtimeSinceStartup - begun;
+            Check("The match starts when the countdown has run", LanMatch.Current != null && took > LanLobby.CountdownSeconds - 0.5f, $"{took:0.0} s");
+        }
+
+        /// <summary>Host: every guest's nickname arrived, cleaned of markup and control characters.</summary>
+        void CheckNicknames()
+        {
+            var names = new List<string>();
+            bool clean = true;
+            for (int seat = 1; seat < MatchSettings.MaxSeats; seat++)
+            {
+                if (MatchSettings.Seats[seat].Kind != SeatKind.Human) continue;
+                string name = MatchSettings.Seats[seat].Nickname ?? "";
+                names.Add(name);
+                clean &= name.Length >= MatchSettings.NicknameMin && name.Length <= MatchSettings.NicknameMax && name.IndexOfAny(new[] { '<', '>', '\u0007' }) < 0;
+            }
+            Check("The guests' nicknames arrive, cleaned", clean && names.Count > 0, string.Join(", ", names));
+        }
+
         // ---- Host ----
 
         IEnumerator Host()
@@ -79,7 +135,7 @@ namespace MarsGame
             Check("A guest has joined", LanLobby.AllSeated, LanLobby.Status);
             game.Hud.Setup.Tick();
             Check("Start is possible with the second player", game.Hud.Root.Q<Button>("start-match").enabledSelf, "");
-            game.Hud.Setup.Confirm();
+            yield return StartAfterCountdown();
             Check("No AI plays the second colony", game.Ai == null, "");
             Check("The host waits for the guest's map", LanMatch.Current != null && LanMatch.Current.WaitingForGuest, LanMatch.Current?.Notice);
             yield return Until(() => !LanMatch.Current.WaitingForGuest, 90f);

@@ -3,11 +3,11 @@
 #   .\Tools\test.ps1                         every mode
 #   .\Tools\test.ps1 -Modes combat,final     only these
 #   .\Tools\test.ps1 -NoBuild                use the test version as it is
-param([string[]]$Modes = @('final', 'four', 'weather', 'expansion', 'full', 'combat', 'ai'), [switch]$NoBuild)
+param([string[]]$Modes = @('final', 'four', 'eight', 'weather', 'expansion', 'full', 'combat', 'ai'), [switch]$NoBuild)
 . "$PSScriptRoot\common.ps1"
 # Mode -> extra argument and time limit in seconds
 $all = @{
-    final = @('-final', 420); four = @('-four', 300); weather = @('-weather', 420); expansion = @('-expansion', 600)
+    final = @('-final', 420); four = @('-four', 300); eight = @('-eight', 420); weather = @('-weather', 420); expansion = @('-expansion', 600)
     full = @($null, 540); combat = @('-combat', 300); ai = @('-ai', 600)
     showcase = @('-showcase', 240); gallery = @('-gallery', 600); speed = @('-speed', 300)
 }

@@ -27,6 +27,13 @@ try {
     $note = [Text.Encoding]::UTF8.GetBytes('MARS2080|<size=200><color=red>FAKE</color></size>' + ('X' * 300) + '|0.0|1|4')
     for ($i = 0; $i -lt 5; $i++) { $u.Send($note, $note.Length, (New-Object Net.IPEndPoint([Net.IPAddress]::Loopback, 47821))) | Out-Null; Start-Sleep 1 }
     $log += 'fake announcements sent'
+    # 6. A hello with a 200 KB nickname full of markup, then a flood of ready messages (stage 10)
+    $c = Open; $s = $c.GetStream()
+    $buffer = New-Object IO.MemoryStream; $writer = New-Object IO.BinaryWriter($buffer, [Text.Encoding]::UTF8)
+    $writer.Write([byte]1); $writer.Write('0.0.0+fake'); $writer.Write('token'); $writer.Write('<size=300><color=red>EVIL</color>' + ("`a" * 100) + ('<b>' * 50000)); $writer.Flush()
+    $f = Frame $buffer.ToArray(); $s.Write($f, 0, $f.Length)
+    for ($i = 0; $i -lt 200; $i++) { $f = Frame ([byte[]](13, 1)); try { $s.Write($f, 0, $f.Length) } catch { break } }
+    Start-Sleep 1; $c.Close(); $log += 'hello with a huge nickname and a ready flood sent'
     Start-Sleep -Seconds 30
     $alive = 0; foreach ($c in $idle) { try { $c.Client.Poll(0, [Net.Sockets.SelectMode]::SelectRead) | Out-Null; if ($c.Client.Available -eq 0 -and $c.Client.Poll(1000, [Net.Sockets.SelectMode]::SelectRead)) { } else { $alive++ } } catch { } }
     $log += "idle connections still open after 55 s: $alive"

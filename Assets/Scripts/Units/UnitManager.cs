@@ -106,12 +106,74 @@ namespace MarsGame
             unit.Attach(model);
             unit.Died += OnDied;
             units.Add(unit);
+            listVersion++;
             return unit;
         }
+
+        // ---- Spatial grid (stage 10) ----
+
+        /// <summary>Side of a grid cell in metres; sight and weapon ranges span a few cells.</summary>
+        const float GridCell = 16f;
+
+        /// <summary>Largest unit radius plus a little room for units that moved since the grid was built this frame.</summary>
+        public const float UnitReach = 4f;
+
+        List<Unit>[] grid;
+        int gridSide, gridFrame = -1, gridVersion = -1, listVersion;
+
+        /// <summary>The farthest any unit sees right now, for searches from the target's side.</summary>
+        public float LargestSight { get; private set; }
+
+        /// <summary>
+        /// The units near a point: everyone in the grid cells the circle touches, so a few more than within the
+        /// radius; the caller checks the exact distance. With eight armies on the map, sight and target searches
+        /// look at their neighbourhood instead of every unit (stage 10).
+        /// </summary>
+        public void Near(Vector3 center, float radius, List<Unit> result)
+        {
+            BuildGrid();
+            result.Clear();
+            int x0 = Coord(center.x - radius), x1 = Coord(center.x + radius);
+            int z0 = Coord(center.z - radius), z1 = Coord(center.z + radius);
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++) result.AddRange(grid[z * gridSide + x]);
+            }
+        }
+
+        /// <summary>Sorts the units into cells once a frame, and again when units came or went.</summary>
+        void BuildGrid()
+        {
+            if (gridFrame == Time.frameCount && gridVersion == listVersion) return;
+            gridFrame = Time.frameCount;
+            gridVersion = listVersion;
+            int side = Mathf.CeilToInt(MapData.Cells / GridCell) + 1;
+            if (grid == null || gridSide != side)
+            {
+                gridSide = side;
+                grid = new List<Unit>[side * side];
+                for (int i = 0; i < grid.Length; i++) grid[i] = new List<Unit>();
+            }
+            else
+            {
+                foreach (List<Unit> cell in grid) cell.Clear();
+            }
+            float sight = 0f;
+            foreach (Unit unit in units)
+            {
+                Vector3 position = unit.transform.position;
+                grid[Coord(position.z) * gridSide + Coord(position.x)].Add(unit);
+                sight = Mathf.Max(sight, unit.Sight);
+            }
+            LargestSight = sight;
+        }
+
+        int Coord(float value) => Mathf.Clamp((int)((value + MapData.HalfCells) / GridCell), 0, gridSide - 1);
 
         void OnDied(Unit unit)
         {
             units.Remove(unit);
+            listVersion++;
             // Riders of a wrecked Transport Rover scramble out hurt
             if (unit.Type.Seats > 0) Riding.Unload(this, unit, 0.5f);
             Died?.Invoke(unit);
@@ -121,6 +183,7 @@ namespace MarsGame
         public void Retire(Unit unit)
         {
             units.Remove(unit);
+            listVersion++;
             unit.Selected = false;
             Destroy(unit.gameObject);
         }

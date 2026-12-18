@@ -10,7 +10,7 @@ Status: 15.12.2026, version 11
 |---|---|---|
 | Game principle | Real-time strategy like Age of Empires, on Mars in the year 2080 | ✅ |
 | Platform | Windows 11, built with Unity; since 18.12.2026 also a Linux version (x86-64), built from the same code, not yet tested on Linux | ✅ |
-| Players | One human against one AI player; LAN against a second human since stage 8; up to four players with alliances from stage 9 | ✅ |
+| Players | One human against one AI player; LAN against a second human since stage 8; up to four players with alliances from stage 9; up to eight on a huge map from stage 10 | ✅ |
 | Game mode | Skirmish, no campaign | ✅ |
 | Match length | 30 to 45 minutes | ✅ |
 | World | Realistic colonies, war on the ground, hardly any spaceships | ✅ |
@@ -326,3 +326,26 @@ No open questions. Values and rules marked 💡 are starting points and can be a
 | Not included | Chat, giving resources to allies, shared control of units |
 | Order | 9a: four colonies, colours, corner map, AI opponents, alliances and diplomacy, victory by alliance, playable alone against three AIs. 9b: LAN lobby with four seats and up to three guests. Each part ends with tests and your feedback |
 | Versions (17.12.2026) | The start page shows small at the bottom the version and the build time, e.g. "Version 0.9.0 RC2 · Build 18.12.2026 18:30", so players see at once whether everyone has the same build. Version = stage (0.9 = stage 9); "RC" = release candidate handed out for testing, counted up with each one. LAN games only join with exactly the same version and build; the game list marks games of another build ✅ |
+
+## Stage 10: up to eight players on a huge map (change request 18.12.2026)
+
+First change request for the public release candidate: LAN parties with up to eight players, Windows and Linux together.
+
+| Topic | Decision |
+|---|---|
+| Seats | Eight seats; each is a human (LAN), an AI with its own difficulty, or closed, as in stage 9. At least two take part. Also offline: alone against up to seven AIs ✅ |
+| Map | A new huge map, 592 × 592 m (asked for about 560; the terrain is built in 48 m pieces, and the ring needs the room), about the same room per player as the large map with four. From five players on always the huge map; with three or four players the large map stays, with two everything stays as today ✅ |
+| Starts | The eight bases lie evenly in a ring around the centre, so everyone has two neighbours at the same distance. With five to seven players the seats spread over the ring as evenly as possible 💡 |
+| Ice fields 💡 | One field at each base, one between each pair of neighbours and one in the centre: 17 with eight players. Holding more than half wins. Iron, silicon and vents come in eights, turned by an eighth each |
+| Teams | Team numbers 1–8; the same number means allied from the start, as in stage 9 💡 |
+| Colours | Blue, red, green, yellow as before, plus violet, turquoise, pink and white ✅ |
+| Points on time | On the huge map the match ends after 120 minutes ✅ |
+| Unit limit | Stays at 120 per player plus 30 machines. Measured 18.12.2026 with eight full armies (1200 units) fighting in the middle: first 1 fps, because sight and target searches compared every unit with every other; with a grid that only looks at the neighbourhood 83 fps, so no lower limit is needed ✅ |
+| LAN | Up to seven guests; the host may hold a few more connections for reconnects. Windows and Linux versions of the same release play together (same version and build stamp) ✅ |
+| Load 💡 | The host computer runs all colonies and AIs; for eight players it should have a fast processor with at least eight cores. The guests only display |
+| Saving | As in stage 9: matches without LAN guests can be saved; older saves keep loading 💡 |
+| Version | 0.9.0 RC4: the change request goes into the next release candidate of the public version (decided 18.12.2026) ✅ |
+| Steam vents | Every map with three or more players has steam vents. RC3 had none on many corner maps, because the rocks left no room for all copies at once; the missing ones now go on cleared, levelled ground. Maps that had their vents keep them unchanged ✅ |
+| Nicknames (18.12.2026) | In a LAN game every player gives a short nickname of 2 to 16 characters, filled in with the computer's name and kept for next time. It shows with the colour, e.g. "Anna (Turquoise)", in the lobby, the seat table, the Diplomacy window, the notices ("Anna paused") and the end screen; AI seats read "AI Red". The host checks every name it receives: too long, control and formatting characters are cut, so nobody can change the screen with a name ✅ |
+| Ready (18.12.2026) | Every guest confirms with "Ready"; the lobby shows a ✓ for everyone who is. AI seats are always ready. When the host changes teams, map or victory conditions, everyone's ready falls back, so nobody starts with settings they have not seen. The host is ready with "Start Match" ✅ |
+| Start (18.12.2026) | When everyone is ready, the host included, a countdown of 5 seconds runs for all and then the match starts. Taking back ready, a player leaving or a change of settings stops the countdown ✅ |

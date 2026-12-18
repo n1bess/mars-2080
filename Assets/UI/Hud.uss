@@ -1430,6 +1430,17 @@
     color: rgb(150, 230, 150);
 }
 
+/* Stage 10: nickname in the LAN menu, ready players in the seat table */
+.lan-name-label {
+    margin-right: 10px;
+    color: rgb(255, 200, 150);
+    font-size: 15px;
+}
+
+.seat-ready {
+    color: rgb(150, 230, 150);
+}
+
 .lan-notice {
     position: absolute;
     top: 90px;

@@ -17,12 +17,20 @@ namespace MarsGame
         IEnumerator StoneCheck()
         {
             Rock? stone = null;
+            // Why the other stones do not fit, so a failure says what stands in the way
+            var reasons = new Dictionary<string, int>();
             foreach (Rock rock in game.Map.Rocks)
             {
                 if (rock.Boulder || rock.Scale < 0.8f) continue;
-                if (game.Buildings.CanPlace(BuildingType.Depot, rock.Position, 0f, out _, Colony)) { stone = rock; break; }
+                // Power is checked last: a site only out of power range has passed the check for space, stone included
+                bool fits = game.Buildings.CanPlace(BuildingType.Depot, rock.Position, 0f, out string reason, Colony);
+                if (fits || reason.StartsWith("Out of power range")) { stone = rock; break; }
+                reasons.TryGetValue(reason ?? "?", out int count);
+                reasons[reason ?? "?"] = count + 1;
             }
-            Check("A building can stand where a stone lies", stone != null, game.Map.Rocks.Count);
+            var why = new List<string>();
+            foreach (KeyValuePair<string, int> pair in reasons) why.Add($"{pair.Key}: {pair.Value}");
+            Check("A building can stand where a stone lies", stone != null, stone != null ? $"{game.Map.Rocks.Count} rocks" : string.Join(", ", why));
             if (stone == null) yield break;
             Vector3 place = stone.Value.Position;
             int before = game.Map.Rocks.Count;

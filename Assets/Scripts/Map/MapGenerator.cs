@@ -17,17 +17,21 @@ namespace MarsGame
             bool mirrored = random.Next(2) == 0;
             float distance = 82f * MapData.Scale;
             var first = new Vector2(-distance, mirrored ? distance : -distance);
-            Vector2[] starts = MapData.FourCorners
-                ? new[] { first, -first, Turn(first), -Turn(first) }
+            Vector2[] starts = MapData.Ring ? RingStarts(mirrored)
+                : MapData.FourCorners ? new[] { first, -first, Turn(first), -Turn(first) }
                 : new[] { first, -first };
 
             BuildHeights(map, random, starts);
             SmoothHeights(map, 2);
             foreach (Vector2 start in starts) map.Starts.Add(map.OnGround(start.x, start.y));
+            // The ring places its vents first: with eight copies of everything, the deposits would leave no room
+            // for them on some maps. The deposits then keep their distance (stage 10)
+            if (MapData.Ring) PlaceVents(map, new System.Random(seed ^ 0x5eed));
             PlaceDeposits(map, random);
             PlaceRocks(map, random);
             // Own random sequence, so deposits and rocks stay exactly as on maps from earlier versions
-            PlaceVents(map, new System.Random(seed ^ 0x5eed));
+            if (!MapData.Ring) PlaceVents(map, new System.Random(seed ^ 0x5eed));
+            else map.Rocks.RemoveAll(rock => map.Vents.Exists(vent => FlatDistance(vent, rock.Position) < 15f));
             return map;
         }
 
@@ -147,7 +151,7 @@ float x, float z, Vector3 crater)
             }
 
             // More ice around the middle, mirrored so both sides walk the same way. With four corners instead
-            // one field between each pair of neighbours: nine ice fields in all (stage 9)
+            // one field between each pair of neighbours: nine ice fields in all (stage 9), seventeen with the ring (stage 10)
             if (MapData.FourCorners) PlaceNeighbourIce(map);
             int ring = 0;
             int rings = MapData.FourCorners ? (MapData.Plenty ? 1 : 0) : (MapData.Large ? 3 : 2) + (MapData.Plenty ? 1 : 0);
@@ -175,11 +179,12 @@ float x, float z, Vector3 crater)
             float richness = MapData.Plenty ? 1.5f : 1f;
             float siliconReach = SiliconReach * MapData.Scale * (MapData.Plenty ? 1.35f : 1f);
             for (int i = 0; i < kinds.Length; i++) kinds[i] = pattern[i % pattern.Length];
-            float reach = 95f * MapData.Scale;
+            // With the ring every deposit lies within a disc, so the copies turned by an eighth stay inside the map
+            float reach = (MapData.Ring ? 104f : 95f) * MapData.Scale;
             int placed = 0;
             for (int attempt = 0; attempt < 5000 && placed < kinds.Length; attempt++)
             {
-                var position = new Vector3(Range(random, -reach, reach), 0f, Range(random, -reach, reach));
+                Vector3 position = Spot(random, reach);
                 bool silicon = kinds[placed] == ResourceKind.Silicon;
                 if (silicon && attempt < 3600 && position.magnitude > siliconReach) continue;
                 float spacing = attempt < 900 ? 24f : attempt < 3000 ? 17f : 13f;
@@ -190,15 +195,70 @@ float x, float z, Vector3 crater)
             }
         }
 
+        /// <summary>
+        /// Five to eight players: eight starts evenly in a ring around the centre (stage 10). The players take the
+        /// first ones, spread over the ring as evenly as their number allows; the rest stay free to settle.
+        /// </summary>
+        static Vector2[] RingStarts(bool mirrored)
+        {
+            float radius = RingRadius * MapData.Scale;
+            float step = (mirrored ? 1f : -1f) * Mathf.PI / 4f;
+            int players = Mathf.Clamp(MapData.Players, 1, 8);
+            var order = new System.Collections.Generic.List<int>();
+            for (int k = 0; k < players; k++) order.Add(Mathf.RoundToInt(k * 8f / players) % 8);
+            for (int k = 0; k < 8; k++) if (!order.Contains(k)) order.Add(k);
+            var starts = new Vector2[8];
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = Mathf.PI * 1.25f + order[i] * step;
+                starts[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+            return starts;
+        }
+
+        /// <summary>
+        /// Distance of the ring starts from the centre, in small-map metres: about 220 m on the huge map, so the deposits
+        /// behind a base on the axes keep clear of the canyon walls. Neighbours lie about 170 m apart.
+        /// </summary>
+        const float RingRadius = 96f;
+
+        /// <summary>Turns a point around the map centre by the given eighths (ring of eight).</summary>
+        static Vector3 Eighth(Vector3 point, int eighths)
+        {
+            float angle = eighths * Mathf.PI / 4f;
+            float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+            return new Vector3(point.x * cos - point.z * sin, point.y, point.x * sin + point.z * cos);
+        }
+
+        /// <summary>How far two neighbouring copies of a point lie apart, per metre from the centre.</summary>
+        static float CopySpacing => 2f * Mathf.Sin(Mathf.PI / MapData.Sides);
+
+        /// <summary>A random spot for contested deposits: a square as before, a disc with the ring, so every turned copy stays inside the map.</summary>
+        static Vector3 Spot(System.Random random, float reach)
+        {
+            var position = new Vector3(Range(random, -reach, reach), 0f, Range(random, -reach, reach));
+            if (MapData.Ring && position.magnitude > reach) position *= reach / position.magnitude;
+            return position;
+        }
+
         /// <summary>A quarter turn around the map centre.</summary>
         static Vector2 Turn(Vector2 point) => new Vector2(-point.y, point.x);
 
         static Vector3 Turn(Vector3 point) => new Vector3(-point.z, point.y, point.x);
 
-        /// <summary>The same place for every side: mirrored through the centre, or turned by quarters with four corners.</summary>
-        static Vector3[] Orbit(Vector3 position) => MapData.FourCorners
-            ? new[] { position, Turn(position), -position, -Turn(position) }
-            : new[] { position, -position };
+        /// <summary>The same place for every side: mirrored through the centre, turned by quarters with four corners or by eighths with the ring.</summary>
+        static Vector3[] Orbit(Vector3 position)
+        {
+            if (MapData.Ring)
+            {
+                var points = new Vector3[8];
+                for (int i = 0; i < 8; i++) points[i] = Eighth(position, i);
+                return points;
+            }
+            return MapData.FourCorners
+                ? new[] { position, Turn(position), -position, -Turn(position) }
+                : new[] { position, -position };
+        }
 
         static bool OrbitFree(MapData map, Vector3 position, float startDistance, float depositDistance)
         {
@@ -207,7 +267,7 @@ float x, float z, Vector3 crater)
                 if (!IsFree(map, point, startDistance, depositDistance)) return false;
             }
             // The copies must not crowd each other near the centre
-            return !MapData.FourCorners || position.magnitude * 1.41f >= depositDistance;
+            return !MapData.FourCorners || position.magnitude * (MapData.Ring ? CopySpacing : 1.41f) >= depositDistance;
         }
 
         static void AddOrbit(MapData map, ResourceKind kind, Vector3 position, int amount)
@@ -215,10 +275,10 @@ float x, float z, Vector3 crater)
             foreach (Vector3 point in Orbit(position)) map.Deposits.Add(new Deposit(kind, map.OnGround(point), amount));
         }
 
-        /// <summary>Four corners: an ice field between each pair of neighbours, the same distance from both.</summary>
+        /// <summary>Four corners or the ring: an ice field between each pair of neighbours, the same distance from both.</summary>
         static void PlaceNeighbourIce(MapData map)
         {
-            Vector3 between = (map.Starts[0] + map.Starts[2]) * 0.5f;
+            Vector3 between = (map.Starts[0] + (MapData.Ring ? Neighbour(map, 0) : map.Starts[2])) * 0.5f;
             between.y = 0f;
             for (int step = 0; step <= 30; step++)
             {
@@ -228,6 +288,19 @@ float x, float z, Vector3 crater)
                 AddOrbit(map, ResourceKind.Ice, position, 2800);
                 return;
             }
+        }
+
+        /// <summary>The start next to the given one in the ring: the nearest other start.</summary>
+        static Vector3 Neighbour(MapData map, int index)
+        {
+            Vector3 best = map.Starts[index];
+            float nearest = float.MaxValue;
+            for (int i = 0; i < map.Starts.Count; i++)
+            {
+                float distance = FlatDistance(map.Starts[i], map.Starts[index]);
+                if (i != index && distance < nearest) { nearest = distance; best = map.Starts[i]; }
+            }
+            return best;
         }
 
         static float DistanceToStart(MapData map, Vector3 position)
@@ -272,19 +345,85 @@ float x, float z, Vector3 crater)
         static void PlaceVents(MapData map, System.Random random)
         {
             int pairs = 0;
-            int wanted = MapData.FourCorners ? 3 : MapData.Large ? 5 : 3;
+            int wanted = MapData.Ring ? 2 : MapData.FourCorners ? 3 : MapData.Large ? 5 : 3;
             float spread = 100f * MapData.Scale;
             for (int attempt = 0; attempt < 1500 && pairs < wanted; attempt++)
             {
-                var position = new Vector3(Range(random, -spread, spread), 0f, Range(random, -spread, spread));
+                Vector3 position = Spot(random, spread);
                 if (position.magnitude < 20f) continue;
                 Vector3[] orbit = Orbit(position);
-                if (!System.Array.TrueForAll(orbit, point => VentFits(map, point)) || (MapData.FourCorners && position.magnitude < 40f)) continue;
+                if (!System.Array.TrueForAll(orbit, point => VentFits(map, point)) || (MapData.Ring ? position.magnitude * CopySpacing < 56f : MapData.FourCorners && position.magnitude < 40f)) continue;
                 foreach (Vector3 point in orbit) map.Vents.Add(map.OnGround(point));
                 pairs++;
             }
             // Small rocks make way for the vents
             map.Rocks.RemoveAll(rock => map.Vents.Exists(vent => FlatDistance(vent, rock.Position) < 7f));
+
+            // With four or eight copies the rocks seldom leave room for all of them at once, and some maps got no
+            // vent at all. The missing ones go on open, gentle ground: the rocks there are cleared and the ground
+            // levelled. Maps that found their vents above stay exactly as before (stage 10)
+            for (int attempt = 0; attempt < 3000 && pairs < wanted; attempt++)
+            {
+                Vector3 position = Spot(random, spread);
+                if (position.magnitude < 20f || (MapData.FourCorners && position.magnitude * CopySpacing < 56f)) continue;
+                Vector3[] orbit = Orbit(position);
+                if (!System.Array.TrueForAll(orbit, point => VentFitsLevelled(map, point))) continue;
+                foreach (Vector3 point in orbit)
+                {
+                    Level(map, point, 8f, 14f);
+                    map.Vents.Add(map.OnGround(point));
+                }
+                map.Rocks.RemoveAll(rock => System.Array.Exists(orbit, point => FlatDistance(point, rock.Position) < 15f));
+                pairs++;
+            }
+        }
+
+        /// <summary>A vent on levelled ground: open, not on a cliff, away from deposits and the other vents. Rocks are cleared.</summary>
+        static bool VentFitsLevelled(MapData map, Vector3 position)
+        {
+            if (map.NormalAt(position.x, position.z).y < 0.85f) return false;
+            if (!IsFree(map, position, 40f, 18f)) return false;
+            foreach (Vector3 vent in map.Vents)
+            {
+                if (FlatDistance(vent, position) < 45f) return false;
+            }
+            // No mesa wall within reach: the levelled patch would cut into it
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                Vector3 probe = position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 10f;
+                if (Mathf.Abs(map.HeightAt(probe.x, probe.z) - map.HeightAt(position.x, position.z)) > 2.5f) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Levels the ground around a point to its mean height, blending out to the outer radius.</summary>
+        static void Level(MapData map, Vector3 center, float inner, float outer)
+        {
+            float sum = 0f;
+            int count = 0;
+            int x0 = Mathf.FloorToInt(center.x - outer + MapData.HalfCells), x1 = Mathf.CeilToInt(center.x + outer + MapData.HalfCells);
+            int z0 = Mathf.FloorToInt(center.z - outer + MapData.HalfCells), z1 = Mathf.CeilToInt(center.z + outer + MapData.HalfCells);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float target = count > 0 ? sum / count : 0f;
+                for (int iz = Mathf.Max(0, z0); iz <= Mathf.Min(MapData.Cells, z1); iz++)
+                {
+                    for (int ix = Mathf.Max(0, x0); ix <= Mathf.Min(MapData.Cells, x1); ix++)
+                    {
+                        float distance = new Vector2(ix - MapData.HalfCells - center.x, iz - MapData.HalfCells - center.z).magnitude;
+                        int index = iz * MapData.Vertices + ix;
+                        if (pass == 0)
+                        {
+                            if (distance <= inner) { sum += map.Heights[index]; count++; }
+                        }
+                        else if (distance < outer)
+                        {
+                            map.Heights[index] = Mathf.Lerp(map.Heights[index], target, 1f - Smooth(inner, outer, distance));
+                        }
+                    }
+                }
+            }
         }
 
         static bool VentFits(MapData map, Vector3 position)
@@ -318,6 +457,11 @@ float x, float z, Vector3 crater)
             foreach (Deposit deposit in map.Deposits)
             {
                 if (FlatDistance(deposit.Position, position) < depositDistance) return false;
+            }
+            // Only the ring has its vents before the deposits; elsewhere the list is still empty here
+            foreach (Vector3 vent in map.Vents)
+            {
+                if (FlatDistance(vent, position) < depositDistance + 4f) return false;
             }
             return true;
         }

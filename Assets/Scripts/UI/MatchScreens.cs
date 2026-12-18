@@ -66,7 +66,7 @@ namespace MarsGame
                 {
                     MatchSettings.PlayerFaction = choice;
                     Refresh();
-                    LanLobby.SendLobby();
+                    LanLobby.SettingsChanged();
                     shownLobby = LanLobby.Version;
                 }));
             }
@@ -74,7 +74,7 @@ namespace MarsGame
 
             VisualElement row;
             {
-                // Up to four players: you, and up to three AIs or LAN players, each with its own settings (stage 9)
+                // Up to eight players: you, and up to seven AIs or LAN players, each with its own settings (stages 9 and 10)
                 Ui.AddLabel(box, "Players", "setup-heading");
                 VisualElement head = Ui.Add(box, "seat-row");
                 head.AddToClassList("seat-head");
@@ -110,6 +110,7 @@ namespace MarsGame
                     // At least one way to win stays on
                     if (MatchSettings.IsOn(choice) && OnCount() == 1) return;
                     MatchSettings.Set(choice, !MatchSettings.IsOn(choice));
+                    LanLobby.SettingsChanged();
                     Refresh();
                 });
                 Ui.AddLabel(button, "", "setup-check");
@@ -200,8 +201,8 @@ namespace MarsGame
         {
             lastSeat = seat;
             Refresh();
-            // Teams and factions changed: the LAN players see it in their lobby
-            LanLobby.SendLobby();
+            // Teams and factions changed: the LAN players see it in their lobby and must confirm again
+            LanLobby.SettingsChanged();
             shownLobby = LanLobby.Version;
         }
 
@@ -231,7 +232,10 @@ namespace MarsGame
                 if (seatButtons[seat, 0] != null)
                 {
                     // A LAN player's seat shows whether someone has taken it
-                    seatButtons[seat, 0].text = human ? (LanLobby.Filled(seat) ? "Player ✓" : "Player: open") : SeatKindNames[(int)data.Kind];
+                    seatButtons[seat, 0].text = !human ? SeatKindNames[(int)data.Kind]
+                        : !LanLobby.Filled(seat) ? "Player: open"
+                        : (LanLobby.IsReady(seat) ? "✓ " : "") + (string.IsNullOrEmpty(data.Nickname) ? "Player" : data.Nickname);
+                    seatButtons[seat, 0].EnableInClassList("seat-ready", human && LanLobby.IsReady(seat));
                     seatButtons[seat, 0].EnableInClassList("setup-choice-on", open);
                     seatButtons[seat, 0].EnableInClassList("seat-locked", seat == 1 && !NetSession.IsHost);
                     // Two players: the opponent plays the other faction, as always. LAN players pick their own
@@ -246,10 +250,11 @@ namespace MarsGame
                 Ui.Show(seatButtons[seat, 4], open);
             }
             Seat last = MatchSettings.Seats[lastSeat];
-            string about = lastSeat == 0 || last.Kind == SeatKind.Closed ? ""
+            // Difficulty and opponent type only describe an AI seat
+            string about = lastSeat == 0 || last.Kind != SeatKind.Ai ? ""
                 : $"{MatchSettings.SeatName(lastSeat)}: {DifficultyNotes[(int)last.Difficulty]}. {PersonalityNotes[last.Personality.HasValue ? (int)last.Personality.Value : 3]}. ";
             seatNote.text = TwoSides()
-                ? about + "The same team number makes allies from the start. Three or four players play the large map with the starts in its four corners"
+                ? about + "The same team number makes allies from the start. Three or four players play the large map with the starts in its corners, five to eight the huge map with the starts in a ring"
                 : "Everyone is in one team: give at least one player another team number";
             seatNote.EnableInClassList("setup-warning", !TwoSides());
         }
@@ -270,6 +275,7 @@ namespace MarsGame
             Button button = Ui.AddButton(box, name, "", "setup-path", () =>
             {
                 toggle();
+                LanLobby.SettingsChanged();
                 Refresh();
             });
             Ui.AddLabel(button, "", "setup-check");
@@ -292,20 +298,48 @@ namespace MarsGame
                 shownLobby = LanLobby.Version;
                 Refresh();
             }
-            bool ready = LanLobby.AllSeated;
+            if (LanLobby.TickCountdown())
+            {
+                StartNow();
+                return;
+            }
+            bool seated = LanLobby.AllSeated;
             int seats = LanLobby.HumanSeats, joined = LanLobby.JoinedPlayers;
-            lanStatus.text = ready
-                ? (seats == 1 ? "The other player is here. Start when you are ready" : $"All {seats} players are here. Start when you are ready")
-                : seats == 0 ? "No seat is set to \"Player\"" : $"{LanLobby.Status}. {joined} of {seats} players have joined";
-            lanStatus.EnableInClassList("lan-status-ready", ready);
-            start.SetEnabled(ready && TwoSides());
+            float left = LanLobby.CountdownLeft;
+            List<string> waiting = LanLobby.NotReady();
+            lanStatus.text = !seated
+                ? seats == 0 ? "No seat is set to \"Player\"" : $"{LanLobby.Status}. {joined} of {seats} players have joined"
+                : left > 0f ? $"Everyone is ready. The match starts in {Mathf.CeilToInt(left)}"
+                : waiting.Count > 0 ? $"Waiting for {string.Join(", ", waiting)} to be ready" + (LanLobby.HostReady ? "" : ". Press Start Match when you are ready")
+                : LanLobby.HostReady ? "Everyone is ready" : "Everyone is ready. Press Start Match to begin";
+            lanStatus.EnableInClassList("lan-status-ready", seated && waiting.Count == 0);
+            start.SetEnabled(seated && TwoSides());
+            start.text = !LanLobby.HostReady ? "Start Match"
+                : left > 0f ? $"Starting in {Mathf.CeilToInt(left)} · Cancel"
+                : "Waiting for the others · Cancel";
         }
 
+        /// <summary>
+        /// Start Match. In a LAN game it says the host is ready, or takes that back; the match starts when everyone
+        /// is ready and the countdown has run (stage 10).
+        /// </summary>
         public void Confirm()
         {
             if (!Open) return;
             if (lanStatus != null && !LanLobby.AllSeated) return;
             if (!TwoSides()) return;
+            if (lanStatus != null)
+            {
+                LanLobby.SetHostReady(!LanLobby.HostReady);
+                Tick();
+                return;
+            }
+            StartNow();
+        }
+
+        void StartNow()
+        {
+            if (!Open || !TwoSides()) return;
             Ui.Show(backdrop, false);
             // Random is settled now; the opponent gets the other faction
             if (!MatchSettings.PlayerFaction.HasValue) game.SetPlayerFaction((Faction)UnityEngine.Random.Range(0, 2));
@@ -324,7 +358,10 @@ namespace MarsGame
             bool large = MatchSettings.LargeMap || MatchSettings.FourCorners;
             for (int i = 0; i < sizeButtons.Count; i++) sizeButtons[i].EnableInClassList("setup-choice-on", large == (i == 1));
             sizeButtons[0].SetEnabled(!MatchSettings.FourCorners);
-            sizeNote.text = MatchSettings.FourCorners
+            sizeButtons[1].text = MatchSettings.Huge ? "Huge map" : "Large map";
+            sizeNote.text = MatchSettings.Huge
+                ? "Five to eight players: the huge map, 120 minutes. Plenty: twice the fields in the valley, for fast expansion"
+                : MatchSettings.FourCorners
                 ? "Three or four players: the large map, 90 minutes. Plenty: twice the fields in the valley, for fast expansion"
                 : "Large: 2.4 × the area, 90 minutes. Plenty: twice the fields in the valley, for fast expansion";
             for (int i = 0; i < resourceButtons.Count; i++) resourceButtons[i].EnableInClassList("setup-choice-on", MatchSettings.PlentyResources == (i == 1));

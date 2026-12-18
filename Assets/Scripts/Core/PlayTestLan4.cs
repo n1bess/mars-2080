@@ -49,8 +49,32 @@ namespace MarsGame
             yield return new WaitForSecondsRealtime(4f);
             game.Hud.Setup.Tick();
             Check("Start is possible with all players", game.Hud.Root.Q<Button>("start-match").enabledSelf, LanLobby.Status);
+            yield return Until(() => LanLobby.GuestsReady, 60f);
+            Check("Both guests are ready", LanLobby.GuestsReady, string.Join(", ", LanLobby.NotReady()));
+            CheckNicknames();
+            game.Hud.Setup.Tick();
             Shot("lan4_host_settings");
+
+            // A change of the teams: everyone must look again
+            if (game.Hud.Root.Q("seat-team-3") is Button team) team.SendEvent(new NavigationSubmitEvent { target = team });
+            yield return new WaitForSecondsRealtime(0.3f);
+            if (MatchSettings.Seats[3].Team == 3)
+            {
+                Log("Test note: the simulated press on Yellow's team did not arrive, changing it directly");
+                MatchSettings.Seats[3].Team = 4;
+                LanLobby.SettingsChanged();
+            }
+            Check("A change of the teams takes back every ready", MatchSettings.Seats[3].Team == 4 && !LanLobby.IsReady(1) && !LanLobby.IsReady(2),
+                $"team {MatchSettings.Seats[3].Team}, {LanLobby.IsReady(1)}, {LanLobby.IsReady(2)}");
+            yield return Until(() => LanLobby.GuestsReady, 60f);
+
+            // Red takes back its ready during the countdown: it stops; once Red is ready again it runs to the start
             game.Hud.Setup.Confirm();
+            Check("Start Match starts the countdown", LanLobby.HostReady && LanLobby.CountdownLeft > 0f, $"{LanLobby.CountdownLeft:0.0}");
+            yield return Until(() => LanLobby.CountdownLeft <= 0f || LanMatch.Current != null, 30f);
+            Check("Red taking back ready stops the countdown", LanMatch.Current == null && !LanLobby.IsReady(1) && LanLobby.HostReady, $"{LanLobby.IsReady(1)}");
+            yield return Until(() => LanMatch.Current != null, 60f);
+            Check("With everyone ready again the match starts", LanMatch.Current != null, LanLobby.Status);
             Check("Four colonies, one AI (Yellow)", game.Colonies.Count == 4 && game.Ais.Count == 1 && game.Ais[0].Colony.Seat == 3, $"{game.Colonies.Count}, {game.Ais.Count}");
             Check("Red plays Solar Union as chosen", SeatColony(1).Faction == Faction.SolarUnion, SeatColony(1).Faction.ToString());
             yield return Until(() => !LanMatch.Current.WaitingForGuest, 120f);
@@ -73,12 +97,12 @@ namespace MarsGame
 
             // Red pauses for everyone
             yield return Until(() => game.Paused, 90f);
-            Check("Red's pause stops the host", game.Paused && LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("Red paused"), LanMatch.Current.Notice);
+            Check("Red's pause stops the host", game.Paused && LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("(Red) paused"), LanMatch.Current.Notice);
             yield return Until(() => !game.Paused, 60f);
             Check("Red ends the pause", !game.Paused, "");
 
             // Green drops and comes back
-            yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("Green lost"), 90f);
+            yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("(Green) lost"), 90f);
             Check("Green's drop holds the match with a notice", Time.timeScale == 0f && LanMatch.Current.Notice != null, LanMatch.Current.Notice);
             Shot("lan4_host_waiting");
             yield return Until(() => LanLobby.PeerAt(2) != null && !LanMatch.Current.WaitingForGuest && LanMatch.Current.Notice == null, 90f);
@@ -110,7 +134,7 @@ namespace MarsGame
             int seat = LanLobby.GuestSeat;
             Log($"Seat {seat} ({(seat >= 0 ? MatchSettings.SeatName(seat) : "none")})");
             Check("The guest gets a seat for players", seat == 1 || seat == 2, $"{seat}");
-            Check("The lobby shows who sits where", LanLobby.Status.Contains("You are") && LanLobby.Status.Contains("Yellow: AI"), LanLobby.Status);
+            Check("The lobby shows who sits where", LanLobby.Status.Contains("You are") && LanLobby.Status.Contains("AI Yellow") && LanLobby.Status.Contains("(Red)"), LanLobby.Status);
             Check("With four seats the guest picks a faction", LanLobby.GuestPicksFaction, "");
             if (seat == 1)
             {
@@ -121,6 +145,20 @@ namespace MarsGame
             }
             yield return new WaitForSecondsRealtime(1f);
             Shot($"lan4_guest{seat}_lobby");
+            if (seat == 1)
+            {
+                // Red takes back its ready once the host's countdown runs, and gives it again two seconds later
+                yield return Until(() => LanLobby.CountdownLeft > 0f || Started(), 150f);
+                if (!Started())
+                {
+                    keepReady = false;
+                    LanLobby.SetReady(false);
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    Check("Red sees the countdown stop", LanLobby.CountdownLeft <= 0f, LanLobby.Status);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    keepReady = true;
+                }
+            }
             yield return Until(() => Started() && LanMatch.Current.SnapshotsApplied > 5, 150f);
             Check("The host's start loads the four-player match", Started() && game.Colonies.Count == 4, $"{game?.Colonies.Count}");
             Check("The guest plays its own seat", game.Colony.Seat == seat && game.Colony.IsPlayer && game.Colonies[0].Seat == 0, $"{game.Colony.Seat}");
@@ -150,8 +188,8 @@ namespace MarsGame
             Check("Red's pause ends", !game.Paused, "");
 
             // Wait for Green to drop out and come back, then leave for good
-            yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("Green lost"), 90f);
-            Check("Red sees why the match holds: Green lost the connection", LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("Green lost"), LanMatch.Current.Notice);
+            yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("(Green) lost"), 90f);
+            Check("Red sees why the match holds: Green lost the connection", LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("(Green) lost"), LanMatch.Current.Notice);
             yield return Until(() => LanMatch.Current.Notice == null && Time.timeScale > 0f, 90f);
             Check("Red's match goes on after Green is back", LanMatch.Current.Notice == null, LanMatch.Current.Notice);
             yield return new WaitForSecondsRealtime(2f);
@@ -169,7 +207,7 @@ namespace MarsGame
 
             // Red pauses: Green stops too and reads who it was
             yield return Until(() => game.Paused, 120f);
-            Check("Red's pause reaches Green", game.Paused && LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("Red paused"), LanMatch.Current.Notice);
+            Check("Red's pause reaches Green", game.Paused && LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("(Red) paused"), LanMatch.Current.Notice);
             Colony red = SeatColony(1);
             Check("Green sees the alliance of Blue and Red", Diplomacy.Allied(red, blue), "");
             Shot("lan4_green_pause");

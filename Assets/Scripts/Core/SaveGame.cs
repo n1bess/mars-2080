@@ -253,7 +253,9 @@ namespace MarsGame
             if (data.Alliances == null) return;
             foreach (int pair in data.Alliances)
             {
-                int a = pair / MatchSettings.MaxSeats, b = pair % MatchSettings.MaxSeats;
+                // Pairs are counted in the seat count of the save: four before stage 10, eight since
+                int per = data.Seats != null && data.Seats.Length > 0 ? data.Seats.Length : MatchSettings.MaxSeats;
+                int a = pair / per, b = pair % per;
                 if (a < game.Colonies.Count && b < game.Colonies.Count) Diplomacy.SetTeam(game.Colonies[a], game.Colonies[b]);
             }
         }
