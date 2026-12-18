@@ -9,7 +9,7 @@ Status: 15.12.2026, version 11
 | Topic | Decision | Status |
 |---|---|---|
 | Game principle | Real-time strategy like Age of Empires, on Mars in the year 2080 | ✅ |
-| Platform | Windows 11, built with Unity; since 18.12.2026 also a Linux version (x86-64), built from the same code, not yet tested on Linux | ✅ |
+| Platform | Windows 11, built with Unity; since 18.12.2026 also a Linux version (x86-64), built from the same code; tested 18.12.2026 on Ubuntu 26.04 in WSL 2 (OpenGL), LAN with Windows in both directions | ✅ |
 | Players | One human against one AI player; LAN against a second human since stage 8; up to four players with alliances from stage 9; up to eight on a huge map from stage 10 | ✅ |
 | Game mode | Skirmish, no campaign | ✅ |
 | Match length | 30 to 45 minutes | ✅ |

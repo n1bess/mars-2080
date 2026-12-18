@@ -281,7 +281,7 @@ and `-duel "Faction,Faction,Personality,Personality,Difficulty,Seed"` (`Core/Pla
 - [x] Linux build (x86-64, Mono, Vulkan) from the same code: `ProjectSetup.BuildLinux`, and `BuildReleases` builds Windows and Linux with one build stamp, so both can meet in LAN games
 - [x] `Tools/build.ps1` builds both (or `-Windows`, `-Linux`); `Tools/package.ps1` makes `... Windows.zip` and `... Linux.tar.gz` (own tar writer, keeps the executable flags)
 - [x] SBOM lists the Linux runtime files (UnityPlayer.so, Mono, libdecor)
-- [ ] Not yet tested on Linux: needs a Linux computer
+- [x] Tested on Linux in stage 10: Ubuntu 26.04 in WSL 2 (see there)
 - [x] Version 0.9.0 RC3
 
 ## Stage 10: up to eight players, huge map, nicknames 18.12.2026
@@ -293,4 +293,4 @@ First change request for the public release candidate.
 - [x] LAN: up to seven guests, nicknames (cleaned by the host), Ready for every guest, a five-second countdown when everyone is ready; any change of the settings takes back every ready
 - [x] Tests: `-eight` (seats, ring, ice fields, diplomacy, save, performance with seven AIs and eight armies), `lan.ps1 -Eight` (host and seven guests), LAN tests with nicknames, ready and countdown
 - [x] `Tools/lan-linux.ps1`: LAN match between the Windows and the Linux test version, the Linux one in WSL
-- [ ] Linux test in WSL: waits for a restart after the WSL installation
+- [x] Linux test in WSL 2 (Ubuntu 26.04, mirrored networking, OpenGL through Mesa): LAN match with the Windows host and the Linux guest, and the other way round, all checks passed, no exceptions. The release needs no extra libraries on Ubuntu. Not yet tried: a Linux computer with its own graphics driver and Vulkan

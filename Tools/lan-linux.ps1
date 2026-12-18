@@ -36,3 +36,8 @@ Wait-TestGame $guestName $guestProcess 540
 Wait-TestGame $hostName $hostProcess 120
 # A Linux game that outlived its time limit is stopped inside WSL, too
 & wsl.exe -d $Distribution -- pkill -f 'Mars 2080.x86_64' 2>$null
+# The result is what both reports say, not whether pkill still found a game
+$failed = @($hostName, $guestName | Where-Object { -not (Select-String -Path (Join-Path $Results "$_\report.txt") -Pattern '^RESULT: all passed' -Quiet -ErrorAction SilentlyContinue) })
+if ($failed) { "Failed: $($failed -join ', ')"; exit 1 }
+'Windows and Linux played together'
+exit 0
