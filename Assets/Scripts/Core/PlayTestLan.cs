@@ -1,0 +1,294 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR || GALLERY
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace MarsGame
+{
+    /// <summary>
+    /// LAN match test with two instances on this computer, development builds only.
+    /// Usage: "Mars 2080.exe" -lantest host FOLDER, and a second one with -lantest guest FOLDER.
+    /// The host checks the guest's orders, the pause and the AI taking over; the guest checks what it sees,
+    /// its orders and coming back after a dropped connection.
+    /// </summary>
+    public sealed partial class PlayTestLan : MonoBehaviour
+    {
+        const int Seed = 2080;
+        readonly List<string> report = new List<string>();
+        string folder;
+        bool host, four;
+        int failures, errors;
+        GameBootstrap game;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void StartIfRequested()
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(arguments, "-lantest");
+            if (index < 0 || index + 2 >= arguments.Length) return;
+            bool isHost = arguments[index + 1] == "host";
+            GameBootstrap.RequestMap(Seed);
+            TitleScreen.Seen = true;
+            MatchSettings.SkipSetup = false;
+            MatchSettings.DormantOpponent = false;
+            MatchSettings.Sandstorms = MatchSettings.SolarStorms = false;
+            MatchSettings.PlayerFaction = Faction.Tharsis;
+            Application.runInBackground = true;
+            LanLobby.LoopbackOnly = true;
+            LanMatch.WaitSeconds = 12f;
+            // The host opens before the scene, so the settings screen is the LAN one
+            // -lan4: Blue (host) and Green as one team, Red a second player, Yellow an AI (stage 9b)
+            bool four = Array.IndexOf(arguments, "-lan4") >= 0;
+            if (isHost && four) SeatFour();
+            if (isHost) LanLobby.Host();
+            var runner = new GameObject("LAN test").AddComponent<PlayTestLan>();
+            runner.folder = arguments[index + 2];
+            runner.host = isHost;
+            runner.four = four;
+            DontDestroyOnLoad(runner.gameObject);
+        }
+
+        IEnumerator Start()
+        {
+            Directory.CreateDirectory(folder);
+            Application.logMessageReceived += OnLog;
+            Log($"LAN test as {(host ? "host" : "guest")}");
+            yield return new WaitForSecondsRealtime(2f);
+            game = FindAnyObjectByType<GameBootstrap>();
+            if (four) yield return host ? Host4() : Guest4();
+            else if (host) yield return Host();
+            else yield return Guest();
+            Log(failures == 0 && errors == 0 ? "RESULT: all passed" : $"RESULT: {failures} failed, {errors} errors");
+            Write();
+            // Screenshots are written at the end of a frame
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (host) Application.Quit();
+            // The guest leaves without a goodbye, like a pulled cable, so the host's AI must take over
+            else System.Diagnostics.Process.GetCurrentProcess().Kill();
+        }
+
+        // ---- Host ----
+
+        IEnumerator Host()
+        {
+            Check("The settings screen shows the LAN game", game.Hud.Setup != null && game.Hud.Root.Q("lan-status") != null, LanLobby.Status);
+            yield return Until(() => LanLobby.AllSeated, 60f);
+            Check("A guest has joined", LanLobby.AllSeated, LanLobby.Status);
+            game.Hud.Setup.Tick();
+            Check("Start is possible with the second player", game.Hud.Root.Q<Button>("start-match").enabledSelf, "");
+            game.Hud.Setup.Confirm();
+            Check("No AI plays the second colony", game.Ai == null, "");
+            Check("The host waits for the guest's map", LanMatch.Current != null && LanMatch.Current.WaitingForGuest, LanMatch.Current?.Notice);
+            yield return Until(() => !LanMatch.Current.WaitingForGuest, 90f);
+            Check("The guest has loaded the map", !LanMatch.Current.WaitingForGuest, LanMatch.Current.Notice);
+            Check("The clock runs again", Time.timeScale > 0f, $"{Time.timeScale}");
+
+            // The guest's orders arrive and are carried out for the guest's colony
+            Unit rover = Find(game.Enemy, UnitKind.Rover);
+            Vector3 roverStart = rover.Position;
+            int guestPeople = Count(game.Enemy, UnitKind.Colonist);
+            yield return Until(() => Vector3.Distance(rover.Position, roverStart) > 8f && Count(game.Enemy, UnitKind.Colonist) > guestPeople, 90f);
+            Check("The guest's rover follows the guest's order", Vector3.Distance(rover.Position, roverStart) > 8f, $"{Vector3.Distance(rover.Position, roverStart):0.0} m");
+            Check("The guest's Command Center trains a colonist", Count(game.Enemy, UnitKind.Colonist) > guestPeople, $"{guestPeople} → {Count(game.Enemy, UnitKind.Colonist)}");
+
+            // The host builds; the guest checks it sees the site
+            Vector3 spot = FreeSpot(BuildingType.SolarArray, game.Colony);
+            var builders = new List<Unit>();
+            foreach (Unit unit in game.Units.Units) if (unit.Owner == game.Colony && unit.Type.Kind == UnitKind.Colonist && builders.Count < 2) builders.Add(unit);
+            int buildings = game.Colony.Buildings.Count;
+            Orders.Issue(new Order
+            {
+                Kind = OrderKind.Place, Units = Order.For(OrderKind.Place, builders).Units, A = (int)BuildingKind.SolarArray, Point = spot,
+                Yaw = Scenery.FacingCenter(game.Map.Starts[0]).eulerAngles.y,
+            });
+            Check("The host's own order places a building", game.Colony.Buildings.Count > buildings, $"{buildings} → {game.Colony.Buildings.Count}");
+            yield return new WaitForSecondsRealtime(6f);
+
+            // Pause for both
+            game.SetPaused(true);
+            yield return new WaitForSecondsRealtime(5f);
+            game.SetPaused(false);
+            Check("The match runs again after the pause", Time.timeScale > 0f, "");
+
+            // The guest drops and comes back
+            yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("lost"), 90f);
+            Check("A drop pauses the match with a notice", Time.timeScale == 0f && LanMatch.Current.Notice != null, LanMatch.Current.Notice);
+            yield return Until(() => NetSession.Current.Connected && !LanMatch.Current.WaitingForGuest && LanMatch.Current.Notice == null, 60f);
+            Check("The guest came back and the match goes on", NetSession.Current.Connected && Time.timeScale > 0f, LanMatch.Current.Notice);
+
+            // The guest is gone for good: after the wait the AI plays on
+            yield return Until(() => !NetSession.Current.Connected, 120f);
+            Check("The guest's computer is gone", !NetSession.Current.Connected, "");
+            yield return Until(() => LanMatch.Current.AiTookOver, LanMatch.WaitSeconds + 15f);
+            Check("The AI takes over the guest's colony", LanMatch.Current.AiTookOver && game.Ai != null, LanMatch.Current.Notice);
+            yield return new WaitForSecondsRealtime(8f);
+            Check("The match runs on with the AI", game.Match.State == MatchState.Running && Time.timeScale > 0f, $"{Time.timeScale}");
+            Log($"Snapshots sent: {LanMatch.Current.SnapshotsSent}");
+            Shot("lan_host");
+        }
+
+        // ---- Guest ----
+
+        IEnumerator Guest()
+        {
+            // Through the start page's LAN panel, as a player would
+            game.Hud.ShowTitle();
+            game.Hud.Title.ShowLan();
+            Check("The start page has a LAN panel", game.Hud.Root.Q("lan-host") != null && game.Hud.Root.Q("lan-address") != null && game.Hud.Root.Q("title-lan") != null, "");
+            yield return new WaitForSecondsRealtime(1f);
+            Shot("lan_title");
+            for (int attempt = 0; attempt < 15 && (NetSession.Current == null || !NetSession.Current.Connected); attempt++)
+            {
+                game.Hud.Title.JoinLan("127.0.0.1");
+                if (NetSession.Current != null && NetSession.Current.Connected) break;
+                yield return new WaitForSecondsRealtime(2f);
+            }
+            Check("The guest finds the host", NetSession.Current != null && NetSession.Current.Connected, LanLobby.Status);
+            yield return Until(() => Started(), 90f);
+            Check("The host's start loads the match", Started(), LanLobby.Status);
+            yield return Until(() => LanMatch.Current.SnapshotsApplied > 5, 30f);
+            Check("The host's state arrives", LanMatch.Current.SnapshotsApplied > 5, $"{LanMatch.Current.SnapshotsApplied}");
+            Check("The guest plays the second colony", game.Colony.Team == 1 && game.Colony.IsPlayer && !game.Enemy.IsPlayer, "");
+            Check("Each player has a faction of their own", game.Colony.Faction != game.Enemy.Faction, $"{game.Colony.Faction} vs {game.Enemy.Faction}");
+            Check("The camera starts over the guest's base", Flat(game.Camera.Focus - game.Map.Starts[1]) < 40f, $"{Flat(game.Camera.Focus - game.Map.Starts[1]):0} m");
+            Check("No save in a LAN match", !game.SaveNow(), "");
+            Shot("lan_guest_start");
+
+            // Orders: the rover drives out, the Command Center trains a colonist
+            Unit rover = Find(game.Colony, UnitKind.Rover);
+            Vector3 roverStart = rover.Position;
+            Vector3 goal = game.Map.OnGround(Vector3.MoveTowards(game.Map.Starts[1], Vector3.zero, 45f));
+            Orders.Issue(new Order { Kind = OrderKind.Move, Units = new[] { rover.NetId }, Point = goal });
+            Building center = game.CommandCenter;
+            int people = Count(game.Colony, UnitKind.Colonist);
+            int iceBefore = game.Colony.Stock(ResourceKind.Ice);
+            Orders.Issue(new Order { Kind = OrderKind.Train, Target = center.NetId, A = (int)UnitKind.Colonist });
+            yield return new WaitForSecondsRealtime(1.5f);
+            Check("The rover moves at once on the guest", rover.IsMoving, "");
+            yield return Until(() => center.Queue.Count > 0 || Count(game.Colony, UnitKind.Colonist) > people, 10f);
+            Check("The host's queue shows on the guest", center.Queue.Count > 0 || Count(game.Colony, UnitKind.Colonist) > people, "");
+            Check("The host charged the guest's stock", game.Colony.Stock(ResourceKind.Ice) < iceBefore, $"{iceBefore} → {game.Colony.Stock(ResourceKind.Ice)}");
+            yield return Until(() => Count(game.Colony, UnitKind.Colonist) > people, 60f);
+            Check("The trained colonist appears on the guest", Count(game.Colony, UnitKind.Colonist) > people, $"{people} → {Count(game.Colony, UnitKind.Colonist)}");
+            Check("The rover arrived where the guest sent it", Flat(rover.Position - roverStart) > 8f, $"{Flat(rover.Position - roverStart):0.0} m");
+
+            // The host's building shows up here
+            int hostBuildings = game.Enemy.Buildings.Count;
+            yield return Until(() => game.Enemy.Buildings.Count > 3, 30f);
+            Check("The host's new building appears on the guest", game.Enemy.Buildings.Count > 3, $"{hostBuildings} → {game.Enemy.Buildings.Count}");
+
+            // The host pauses
+            yield return Until(() => game.Paused, 30f);
+            Check("The host's pause stops the guest too", game.Paused && Time.timeScale == 0f, LanMatch.Current.Notice);
+            Check("A notice says who paused", LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("paused"), LanMatch.Current.Notice);
+            Shot("lan_guest_pause");
+            yield return Until(() => !game.Paused, 30f);
+            Check("The pause ends for both", !game.Paused, "");
+            yield return new WaitForSecondsRealtime(3f);
+
+            // Pulled cable: the guest reconnects, loads the match anew and catches up
+            int ownUnits = CountAll(game.Colony);
+            int hostUnits = CountAll(game.Enemy);
+            float clockBefore = game.Match.Clock;
+            LanMatch before = LanMatch.Current;
+            NetSession.Current.DropForTest();
+            yield return new WaitForSecondsRealtime(1f);
+            Check("The guest notices the drop", before.Notice != null && before.Notice.Contains("lost"), before.Notice);
+            game = null;
+            // The match loads anew: a new LAN match object with fresh state from the host
+            yield return Until(() => Started() && LanMatch.Current != before && LanMatch.Current.SnapshotsApplied > 3, 60f);
+            Check("The guest is back in the match", Started() && NetSession.Current.Connected, LanMatch.Current?.Notice);
+            Check("All own units are back", game != null && CountAll(game.Colony) >= ownUnits, $"{ownUnits} → {(game != null ? CountAll(game.Colony) : -1)}");
+            Check("The host's units are back", game != null && CountAll(game.Enemy) >= hostUnits, $"{hostUnits} → {(game != null ? CountAll(game.Enemy) : -1)}");
+            Check("The clock caught up", game != null && game.Match.Clock >= clockBefore - 0.5f, $"{clockBefore:0} → {game?.Match.Clock:0} s");
+            Shot("lan_guest_back");
+        }
+
+        bool Started()
+        {
+            game = FindAnyObjectByType<GameBootstrap>();
+            return game != null && game.Match != null && game.Match.State == MatchState.Running && LanMatch.Current != null && NetSession.IsGuest;
+        }
+
+        // ---- Helpers ----
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        Unit Find(Colony colony, UnitKind kind)
+        {
+            foreach (Unit unit in game.Units.Units) if (unit.Owner == colony && unit.Alive && unit.Type.Kind == kind) return unit;
+            return null;
+        }
+
+        int Count(Colony colony, UnitKind kind)
+        {
+            int count = 0;
+            foreach (Unit unit in game.Units.Units) if (unit.Owner == colony && unit.Alive && unit.Type.Kind == kind) count++;
+            return count;
+        }
+
+        int CountAll(Colony colony)
+        {
+            int count = 0;
+            foreach (Unit unit in game.Units.Units) if (unit.Owner == colony && unit.Alive) count++;
+            return count;
+        }
+
+        Vector3 FreeSpot(BuildingType type, Colony owner)
+        {
+            Vector3 home = game.Map.Starts[owner.Team];
+            float yaw = Scenery.FacingCenter(home).eulerAngles.y;
+            for (int ring = 1; ring < 8; ring++)
+            {
+                for (int step = 0; step < 12; step++)
+                {
+                    float angle = step * 30f * Mathf.Deg2Rad;
+                    Vector3 spot = game.Map.OnGround(home + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (10f + ring * 4f));
+                    if (game.Buildings.CanPlace(type, spot, yaw, out _, owner)) return spot;
+                }
+            }
+            return home;
+        }
+
+        IEnumerator Until(Func<bool> done, float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                bool ready;
+                try { ready = done(); }
+                catch (Exception) { ready = false; }
+                if (ready) yield break;
+                yield return null;
+            }
+        }
+
+        void Check(string name, bool ok, string detail)
+        {
+            if (!ok) failures++;
+            Log($"{(ok ? "OK  " : "FAIL")} {name}{(string.IsNullOrEmpty(detail) ? "" : $" ({detail})")}");
+        }
+
+        void Shot(string name) => ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+
+        void Log(string line)
+        {
+            report.Add(line);
+            Debug.Log($"[Mars] {line}");
+            Write();
+        }
+
+        void Write() => File.WriteAllLines(Path.Combine(folder, "report.txt"), report);
+
+        void OnLog(string message, string stack, LogType type)
+        {
+            if (type != LogType.Exception && type != LogType.Error) return;
+            errors++;
+            if (errors <= 10) report.Add($"ERROR {message}");
+        }
+    }
+}
+#endif

@@ -1,0 +1,118 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3265ae13eebe5af47a4af357d8f28a8b, type: 3}
+  m_Name: GameAssets
+  m_EditorClassIdentifier: MarsGame::MarsGame.GameAssets
+  TerrainMaterial: {fileID: 2100000, guid: 79780b677e169cb4a8264893d08630cb, type: 2}
+  ModelMaterial: {fileID: 2100000, guid: 07964cc327006d141ba56c9722a60ba3, type: 2}
+  RockMaterial: {fileID: 2100000, guid: d6c9d975e8379a449be337cbb820462e, type: 2}
+  SelectionMaterial: {fileID: 2100000, guid: ca286828de2e9c749902e99bef4f0b6e, type: 2}
+  MarkerMaterial: {fileID: 2100000, guid: 04d08f238d08a4848909494fede175af, type: 2}
+  DustMaterial: {fileID: 2100000, guid: 86037081993b42d4285063aa62aee6ad, type: 2}
+  ArtMaterial: {fileID: 2100000, guid: 0ebedcb25044fde47a301f58e397a301, type: 2}
+  GlassMaterial: {fileID: 2100000, guid: c55388af94bbc6e4baa0dfda1863c28b, type: 2}
+  GhostMaterial: {fileID: 2100000, guid: 5d923cbdbc8feec4e8eb7fa1c7ca2228, type: 2}
+  SparkMaterial: {fileID: 2100000, guid: 320efb181bdd5fd43819b53e2e910679, type: 2}
+  ChipMaterial: {fileID: 2100000, guid: f5a70a25357710d43b9a545ea6b7a3dd, type: 2}
+  GroundMarkMaterial: {fileID: 2100000, guid: 943f54b5751d64f45afb84ff94f103f5, type: 2}
+  ColonistModel: {fileID: 919132149155446097, guid: e851225ffeac8bf4ab33ce29d83ff786, type: 3}
+  RiflemanModel: {fileID: 919132149155446097, guid: 131c129d916b63d469b2e62dccd12191, type: 3}
+  RocketTrooperModel: {fileID: 919132149155446097, guid: 4a0d3f300f5ecc34cba6b31eaf9c330c, type: 3}
+  RoverModel: {fileID: 919132149155446097, guid: 224aed1bd4b0e5b40a52eccdc605792f, type: 3}
+  CombatRoverModel: {fileID: 919132149155446097, guid: 64a9e260336f2b3408ad4b5de2fb0dbb, type: 3}
+  ScaffoldModel: {fileID: 919132149155446097, guid: afe65dc2c21ac7a46a224d193f155f13, type: 3}
+  DepositsModel: {fileID: 919132149155446097, guid: f4189e17cea6af043a742e842c0fc0f5, type: 3}
+  BuildingModels:
+  - {fileID: 919132149155446097, guid: 6921dee01310f0344a3c9b6935d7189f, type: 3}
+  - {fileID: 919132149155446097, guid: ea187842ae537a14388585e873209a5b, type: 3}
+  - {fileID: 919132149155446097, guid: 2bedc43333eac9c4f8db61db33898d37, type: 3}
+  - {fileID: 919132149155446097, guid: 32ce37de751e2ae43928ce13cf94861c, type: 3}
+  - {fileID: 919132149155446097, guid: 7249503b1031e6240bfdfb33577adf3b, type: 3}
+  - {fileID: 919132149155446097, guid: 1235cc084e129ee479c1fe0520a62fde, type: 3}
+  - {fileID: 919132149155446097, guid: ea530e6fc942ac04e904d483b5edc8bc, type: 3}
+  - {fileID: 919132149155446097, guid: 50c3404be024fac4792bbd1406f0d67d, type: 3}
+  - {fileID: 919132149155446097, guid: 24f67af4a0bd2e24b8e54ca6522c0e0f, type: 3}
+  - {fileID: 919132149155446097, guid: fb0a97d55401a8249a5da7b49e0b2668, type: 3}
+  - {fileID: 919132149155446097, guid: 85f891d588e30de49bc568323f7d6ba7, type: 3}
+  - {fileID: 919132149155446097, guid: 94846dca7ecee5447af5a07e061d26c7, type: 3}
+  - {fileID: 919132149155446097, guid: 22af2590e31f21e498cba26921f850c3, type: 3}
+  - {fileID: 919132149155446097, guid: 99088a86ffd92974aaf206cb8e1fddd3, type: 3}
+  - {fileID: 919132149155446097, guid: dee59a2cb6494204190035766adea8b6, type: 3}
+  - {fileID: 919132149155446097, guid: 0a07e9f9347779d409d01cad9f36ecaf, type: 3}
+  - {fileID: 919132149155446097, guid: 7bb20d963a5cb8c45ab35e0bbb964c91, type: 3}
+  - {fileID: 919132149155446097, guid: f0a26e5183d36d74d93c09a234c3914b, type: 3}
+  - {fileID: 919132149155446097, guid: b9409a72f53ed3f4bbf61d521c8b7f78, type: 3}
+  - {fileID: 919132149155446097, guid: 8702016c1d79d7c498c283e828ba0e8b, type: 3}
+  - {fileID: 919132149155446097, guid: cc7c8f6b2c20ad94f948eff0163fd80e, type: 3}
+  - {fileID: 919132149155446097, guid: 3f8783219512f144eaf8adb8fb4da7c9, type: 3}
+  - {fileID: 919132149155446097, guid: c34e1169b8c42774a98bbbf4b242ed77, type: 3}
+  - {fileID: 919132149155446097, guid: 40e425a9b9026d14a832f9391d4f42aa, type: 3}
+  - {fileID: 919132149155446097, guid: 3b751c67eea45b444b60bdea8087388a, type: 3}
+  BuildingIcons:
+  - {fileID: 2800000, guid: e89b365350991534f9e9d8b2794fcb6d, type: 3}
+  - {fileID: 2800000, guid: 225aaf809a0071a48b816bd7f09d5516, type: 3}
+  - {fileID: 2800000, guid: 68115e81126fe5341880d82bdc04a6b7, type: 3}
+  - {fileID: 2800000, guid: 862a558ec3865914bbd3fc750c700e6a, type: 3}
+  - {fileID: 2800000, guid: d70fde3b2202ed2409f95d827fc78d21, type: 3}
+  - {fileID: 2800000, guid: afc12ca1cf56a7a4b8fd4a3569e0591a, type: 3}
+  - {fileID: 2800000, guid: 144c2b142a5208b48b02881c782a8c18, type: 3}
+  - {fileID: 2800000, guid: c0af077e9eed24742943d19e4ab71c73, type: 3}
+  - {fileID: 2800000, guid: 91900a1d5c56d5345ab5f99f1cde2d31, type: 3}
+  - {fileID: 2800000, guid: f83630f0596ae274bbf2a0b4c8acbf03, type: 3}
+  - {fileID: 2800000, guid: 2933ba0b52f420d4f8ad6967dc2c9eab, type: 3}
+  - {fileID: 2800000, guid: 86843d9bc2c8a6d498d32b67237c57bf, type: 3}
+  - {fileID: 2800000, guid: 4612a60184f8b974a8326a0ad23c6117, type: 3}
+  - {fileID: 2800000, guid: 33f5a13417cbd6d4f89a3a5543f378aa, type: 3}
+  - {fileID: 2800000, guid: 449f102ddfc018545a27a805753d270f, type: 3}
+  - {fileID: 2800000, guid: 4a4c81f18621c89498f1c79283055e0e, type: 3}
+  - {fileID: 2800000, guid: b725640fb1020494591a125cc490a5ec, type: 3}
+  - {fileID: 2800000, guid: 28435fafea1ec1245a22ce27f175d0f0, type: 3}
+  - {fileID: 2800000, guid: 9b23a441d68fd494a97282a2a5d556ea, type: 3}
+  - {fileID: 2800000, guid: f70c4e476e1d10249a9d92511a5e96c9, type: 3}
+  - {fileID: 2800000, guid: cdecc591956574d4fa3db3ee2327b2cd, type: 3}
+  - {fileID: 2800000, guid: 9c22590781376f443873a599a369f16c, type: 3}
+  - {fileID: 2800000, guid: eb0125ca244e8c645a3ad74a7d3e53c1, type: 3}
+  - {fileID: 2800000, guid: 408088a7a3ccde141a76c8effde1a68e, type: 3}
+  - {fileID: 2800000, guid: 5637ccafa9a28ce4db2340627e6465d6, type: 3}
+  UnitIcons:
+  - {fileID: 2800000, guid: 7ca98c574e879f645979576b4c5e0ed5, type: 3}
+  - {fileID: 2800000, guid: 749dc6e55362cf54e9f00b117c609eca, type: 3}
+  - {fileID: 2800000, guid: 96c2787de663cbc4e93ec5ae1afb0b29, type: 3}
+  - {fileID: 2800000, guid: c3ad37057c275ae44a670bdd3583ae7c, type: 3}
+  - {fileID: 2800000, guid: 5deafbe92b55072449f8376621ac6931, type: 3}
+  - {fileID: 2800000, guid: 213741a4dc5e81543ae955467da631fd, type: 3}
+  - {fileID: 2800000, guid: c3a27c5af05aa764e8e94ef42c594c76, type: 3}
+  - {fileID: 2800000, guid: c9dcc2da3d36ac84693e182262b98dd3, type: 3}
+  - {fileID: 2800000, guid: e181ad66ef8c4d54a886ec4765e6a932, type: 3}
+  - {fileID: 2800000, guid: a2b1b80c9c3af9146a4e356a5d2c3e7a, type: 3}
+  - {fileID: 2800000, guid: 7d05a03e931e6d7488d7e318ded10f9a, type: 3}
+  - {fileID: 2800000, guid: 9f4327b25445bbb40a198f26a8efe178, type: 3}
+  - {fileID: 2800000, guid: 6d5e5e22a110adf4bb71b6d45cac485f, type: 3}
+  - {fileID: 2800000, guid: b17ad84f6b5e7684ba31f827d6c93105, type: 3}
+  - {fileID: 2800000, guid: c3f65598bcda2f445b9057f549180454, type: 3}
+  UnitModels:
+  - {fileID: 919132149155446097, guid: e851225ffeac8bf4ab33ce29d83ff786, type: 3}
+  - {fileID: 919132149155446097, guid: 131c129d916b63d469b2e62dccd12191, type: 3}
+  - {fileID: 919132149155446097, guid: 224aed1bd4b0e5b40a52eccdc605792f, type: 3}
+  - {fileID: 919132149155446097, guid: 4a0d3f300f5ecc34cba6b31eaf9c330c, type: 3}
+  - {fileID: 919132149155446097, guid: 64a9e260336f2b3408ad4b5de2fb0dbb, type: 3}
+  - {fileID: 919132149155446097, guid: ffaa7a16130cd1c4eb1c66bcb1c07501, type: 3}
+  - {fileID: 919132149155446097, guid: 7087ea6b2d3d35144a5ca8dc508234d5, type: 3}
+  - {fileID: 919132149155446097, guid: ccc02bac09d181f438f0ef76eb198353, type: 3}
+  - {fileID: 919132149155446097, guid: 9c713dff24ede84419587b231cd17823, type: 3}
+  - {fileID: 919132149155446097, guid: 205dd10421fbd804dbf2bba5f68dee0e, type: 3}
+  - {fileID: 919132149155446097, guid: 38d21f9495aea354a9e84243e6d728cc, type: 3}
+  - {fileID: 919132149155446097, guid: 58df5023601b65c48b3aa4a4e0a2a852, type: 3}
+  - {fileID: 919132149155446097, guid: c3662657b3ade49478db6e90fb06ed3e, type: 3}
+  - {fileID: 919132149155446097, guid: 6391c4ee1559e7d47839facf9a900e9d, type: 3}
+  - {fileID: 919132149155446097, guid: 12364c5b4f9ed9545b7b7a8feb165910, type: 3}
+  PanelSettings: {fileID: 11400000, guid: 1e09144d8b743cd448cf7089e3b23099, type: 2}

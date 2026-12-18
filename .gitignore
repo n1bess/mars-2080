@@ -1,0 +1,41 @@
+# Unity: generated folders, rebuilt when the project opens
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.tmp
+.vs/
+.vscode/
+.idea/
+*.unityproj
+sysinfo.txt
+mono_crash.*
+
+# Builds and packed releases (releases go to GitHub Releases)
+/Build/
+/Builds/
+*.zip
+*_BurstDebugInformation_DoNotShip/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+
+# Results of the automated tests and working screenshots
+/TestResults/
+/Images/
+
+# Python caches of the Blender scripts
+__pycache__/
+*.pyc
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store

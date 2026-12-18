@@ -1,0 +1,30 @@
+# Text files with normalised line endings
+* text=auto eol=lf
+*.cs text diff=csharp
+*.md text
+*.ps1 text eol=crlf
+*.py text
+*.json text
+*.shader text
+*.hlsl text
+*.uss text
+*.uxml text
+
+# Unity YAML assets
+*.unity text eol=lf linguist-generated
+*.prefab text eol=lf linguist-generated
+*.asset text eol=lf linguist-generated
+*.mat text eol=lf linguist-generated
+*.meta text eol=lf linguist-generated
+*.controller text eol=lf linguist-generated
+*.anim text eol=lf linguist-generated
+
+# Binary files
+*.fbx binary
+*.png binary
+*.jpg binary
+*.tga binary
+*.psd binary
+*.blend binary
+*.dll binary
+*.exe binary

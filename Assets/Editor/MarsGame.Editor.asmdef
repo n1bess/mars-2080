@@ -1,0 +1,7 @@
+{
+    "name": "MarsGame.Editor",
+    "rootNamespace": "MarsGame.EditorTools",
+    "references": ["MarsGame", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

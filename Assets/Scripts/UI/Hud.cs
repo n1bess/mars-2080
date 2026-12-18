@@ -1,0 +1,323 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace MarsGame
+{
+    /// <summary>Display: holds resource bar, selection panel, minimap, messages, help and pause menu together.</summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        static readonly (string Key, string Action)[] Controls =
+        {
+            ("Left click / drag", "Select"),
+            ("Double click", "Select all of this type"),
+            ("Right click", "Move, mine, build, attack"),
+            ("F, then click", "Attack-move: fight on the way"),
+            ("G / J / K", "Aggressive, defensive, hold"),
+            ("Shift", "Add, queue, place several"),
+            ("X", "Stop"),
+            ("Tab", "Next idle worker"),
+            ("Ctrl + 1–9", "Set group, recall with 1–9"),
+            ("WASD / screen edge", "Move camera"),
+            ("Mouse wheel, Q / E", "Zoom, rotate"),
+            ("Wheel or drag", "Turn a building while placing"),
+            ("Space", "Jump to selection"),
+            ("C", "Colonists: next building category"),
+            ("F2", "Research tree"),
+            ("F3", "Diplomacy: alliances"),
+            ("F1", "Show or hide this help"),
+            ("Esc", "Menu")
+        };
+
+        GameBootstrap game;
+        VisualElement root;
+        VisualElement dragBox;
+        VisualElement help;
+        VisualElement menu;
+        ResourceBar bar;
+        AlertFeed alerts;
+        Minimap minimap;
+        CommandPanel commands;
+        ObjectivePanel objectives;
+        EndScreen end;
+        ResearchWindow research;
+        DiplomacyWindow diplomacy;
+
+        public void Initialize(GameBootstrap owner, PanelSettings settings)
+        {
+            game = owner;
+            var document = gameObject.AddComponent<UIDocument>();
+            document.panelSettings = settings;
+            root = document.rootVisualElement;
+            root.AddToClassList("hud");
+            root.pickingMode = PickingMode.Ignore;
+
+            bar = new ResourceBar(root, game.Colony, ToggleResearch, ToggleHelp, game.Colonies.Count > 2 ? ToggleDiplomacy : null);
+            alerts = new AlertFeed(root, game);
+            BuildHelp();
+            commands = new CommandPanel(root, game);
+            minimap = new Minimap(root, game, alerts);
+            dragBox = Ui.Add(root, "drag-box");
+            objectives = new ObjectivePanel(root, game);
+            BuildMenu();
+            ShowMenu(false);
+            end = new EndScreen(root, game);
+        }
+
+        public SetupScreen Setup { get; private set; }
+
+        public void ShowSetup() => Setup = new SetupScreen(root, game);
+
+        public TitleScreen Title { get; private set; }
+
+        /// <summary>The start page with the main menu, shown when the game launches.</summary>
+        public void ShowTitle() => Title = new TitleScreen(root, game);
+
+        public void ShowEnd()
+        {
+            ShowMenu(false);
+            research?.Show(false);
+            end.Show();
+        }
+
+        public void SkipEndFlight() => end.Skip();
+
+        public void HideEnd() => end.Hide();
+
+        void OnDestroy() => minimap?.Dispose();
+
+        void BuildHelp()
+        {
+            help = Ui.Add(root, "help", true);
+            Ui.AddLabel(help, "Controls", "help-title");
+            foreach ((string key, string action) in Controls)
+            {
+                VisualElement row = Ui.Add(help, "help-row");
+                Ui.AddLabel(row, key, "help-key");
+                Ui.AddLabel(row, action, "help-action");
+            }
+        }
+
+        VisualElement menuButtons, menuPanel;
+
+        void BuildMenu()
+        {
+            menu = Ui.Add(root, "menu-backdrop", true);
+            VisualElement box = Ui.Add(menu, "menu", true);
+            Ui.AddLabel(box, "MARS 2080", "menu-title");
+            Ui.AddLabel(box, MatchSettings.Practice ? "Paused · Practice" : $"Paused · Map {game.Map.Seed}", "menu-subtitle");
+            menuButtons = Ui.Add(box, "menu-list");
+            menuPanel = Ui.Add(box, "menu-list");
+            Ui.AddButton(menuButtons, "resume", "Resume", "menu-button", () => game.SetPaused(false));
+            if (!MatchSettings.Practice && !NetSession.Online) Ui.AddButton(menuButtons, "save", "Save Game", "menu-button", () =>
+            {
+                if (game.SaveNow()) game.SetPaused(false);
+            });
+            if (!NetSession.Online) Ui.AddButton(menuButtons, "load", "Load Game", "menu-button", () => ShowSaves(menuPanel, Back));
+            Ui.AddButton(menuButtons, "settings", "Settings", "menu-button", () => ShowSettings(menuPanel, Back));
+            Ui.AddButton(menuButtons, "new-map", NetSession.Online ? "Leave Match" : "New Map", "menu-button", game.StartNewMap);
+            Ui.AddButton(menuButtons, "quit", "Quit Game", "menu-button", GameBootstrap.Quit);
+            Back();
+
+            void Back()
+            {
+                menuPanel.Clear();
+                Ui.Show(menuPanel, false);
+                Ui.Show(menuButtons, true);
+            }
+        }
+
+        /// <summary>Saved games, newest first; a click loads one.</summary>
+        public void ShowSaves(VisualElement panel, System.Action back)
+        {
+            panel.Clear();
+            Ui.Show(panel, true);
+            if (menuButtons != null && panel == menuPanel) Ui.Show(menuButtons, false);
+            Ui.AddLabel(panel, "Load Game", "menu-heading");
+            var saves = SaveGame.List();
+            if (saves.Count == 0) Ui.AddLabel(panel, "No saved games yet", "menu-note");
+            for (int i = 0; i < saves.Count && i < 8; i++)
+            {
+                string file = saves[i].file;
+                Ui.AddButton(panel, $"save-{i}", saves[i].title, "menu-save", () => game.LoadGame(file));
+            }
+            Ui.AddButton(panel, "back", "Back", "menu-button", back);
+        }
+
+        /// <summary>Volumes, graphics quality and game speed; kept between sessions.</summary>
+        public void ShowSettings(VisualElement panel, System.Action back)
+        {
+            panel.Clear();
+            Ui.Show(panel, true);
+            if (menuButtons != null && panel == menuPanel) Ui.Show(menuButtons, false);
+            Ui.AddLabel(panel, "Settings", "menu-heading");
+            Volume("Music", () => GameOptions.MusicVolume, value => GameOptions.MusicVolume = value);
+            Volume("Effects", () => GameOptions.EffectsVolume, value => GameOptions.EffectsVolume = value);
+            Choice("Graphics", GameOptions.QualityNames, () => GameOptions.Quality, value => GameOptions.Quality = value);
+            Choice("Game speed", GameOptions.SpeedNames, () => GameOptions.Speed, value => GameOptions.Speed = value);
+            Ui.AddButton(panel, "back", "Back", "menu-button", () =>
+            {
+                PlayerPrefs.Save();
+                back();
+            });
+
+            void Volume(string name, System.Func<float> get, System.Action<float> set)
+            {
+                VisualElement row = Ui.Add(panel, "menu-row");
+                Ui.AddLabel(row, name, "menu-row-name");
+                Label value = null;
+                Ui.AddButton(row, $"{name}-down", "−", "menu-step", () => Change(-0.1f));
+                value = Ui.AddLabel(row, "", "menu-row-value");
+                Ui.AddButton(row, $"{name}-up", "+", "menu-step", () => Change(0.1f));
+                Show();
+
+                void Change(float step)
+                {
+                    set(Mathf.Round((get() + step) * 10f) / 10f);
+                    Show();
+                }
+
+                void Show() => Ui.SetText(value, $"{Mathf.RoundToInt(get() * 100f)} %");
+            }
+
+            void Choice(string name, string[] options, System.Func<int> get, System.Action<int> set)
+            {
+                VisualElement row = Ui.Add(panel, "menu-row");
+                Ui.AddLabel(row, name, "menu-row-name");
+                var buttons = new System.Collections.Generic.List<Button>();
+                for (int i = 0; i < options.Length; i++)
+                {
+                    int index = i;
+                    buttons.Add(Ui.AddButton(row, $"{name}-{options[i]}", options[i], "menu-choice", () =>
+                    {
+                        set(index);
+                        for (int b = 0; b < buttons.Count; b++) buttons[b].EnableInClassList("menu-choice-on", b == get());
+                    }));
+                }
+                for (int b = 0; b < buttons.Count; b++) buttons[b].EnableInClassList("menu-choice-on", b == get());
+            }
+        }
+
+        /// <summary>The research window is made when the match begins, once the faction (and its prices) is settled.</summary>
+        public void OpenResearchBook()
+        {
+            research ??= new ResearchWindow(root, game.Colony);
+            diplomacy ??= new DiplomacyWindow(root, game);
+        }
+
+        public void ToggleDiplomacy()
+        {
+            if (diplomacy == null) return;
+            bool opening = !diplomacy.IsOpen;
+            diplomacy.Toggle();
+            if (opening) research?.Show(false);
+        }
+
+        public bool DiplomacyOpen => diplomacy != null && diplomacy.IsOpen;
+
+        public void CloseDiplomacy() => diplomacy?.Show(false);
+
+        public void ToggleResearch()
+        {
+            if (research == null) return;
+            bool opening = !research.IsOpen;
+            research.Toggle();
+            if (opening) diplomacy?.Show(false);
+            // The help sits under the tree window and would shine through; it can be called back with F1
+            if (opening) Ui.Show(help, false);
+        }
+
+        public bool ResearchOpen => research != null && research.IsOpen;
+
+        public void CloseResearch() => research?.Show(false);
+
+        public void HideHelp() => Ui.Show(help, false);
+
+        public VisualElement Root => root;
+
+        public void ToggleHelp() => Ui.Show(help, help.resolvedStyle.display == DisplayStyle.None);
+
+        public void ShowMenu(bool visible)
+        {
+            Ui.Show(menu, visible);
+            menuPanel.Clear();
+            Ui.Show(menuPanel, false);
+            Ui.Show(menuButtons, true);
+        }
+
+        /// <summary>The list of save games over the setup screen.</summary>
+        public void ShowSavesFromSetup()
+        {
+            Ui.Show(menu, true);
+            ShowSaves(menuPanel, () => ShowMenu(false));
+            menu.BringToFront();
+        }
+
+        public bool IsPointerOverUi(Vector2 screenPosition) => PickedAt(screenPosition) != null;
+
+        /// <summary>The element of the display under a screen point, or null over the map.</summary>
+        public VisualElement PickedAt(Vector2 screenPosition) => root.panel?.Pick(ToPanel(screenPosition));
+
+        /// <summary>Screen pixels (origin bottom left) to UI coordinates (origin top left).</summary>
+        Vector2 ToPanel(Vector2 screenPosition) =>
+            RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screenPosition.x, Screen.height - screenPosition.y));
+
+        public bool Has(string elementName) => root.Q(elementName) != null;
+
+        public Vector2 ScreenCenterOf(string elementName) => ScreenCenterOf(root.Q(elementName));
+
+        public Vector2 ScreenCenterOf(VisualElement element)
+        {
+            Rect bounds = element.worldBound;
+            float scale = Screen.width / root.worldBound.width;
+            return new Vector2(bounds.center.x * scale, Screen.height - bounds.center.y * scale);
+        }
+
+        public void TickKeys(Keyboard keyboard) => commands.TickKeys(keyboard);
+
+        Label lanNotice;
+
+        /// <summary>LAN: waiting for the other player, a lost connection, or a pause by the other side.</summary>
+        void ShowLanNotice()
+        {
+            string notice = LanMatch.Current != null ? LanMatch.Current.Notice : null;
+            if (notice == null && lanNotice == null) return;
+            if (lanNotice == null)
+            {
+                lanNotice = Ui.AddLabel(root, "", "lan-notice");
+                lanNotice.name = "lan-notice";
+                lanNotice.pickingMode = PickingMode.Ignore;
+            }
+            lanNotice.text = notice ?? "";
+            Ui.Show(lanNotice, notice != null);
+        }
+
+        public void Tick()
+        {
+            Title?.Tick();
+            Setup?.Tick();
+            ShowLanNotice();
+            bar.Tick();
+            alerts.Tick();
+            minimap.Tick();
+            commands.Tick();
+            objectives.Tick();
+            research?.Tick();
+            diplomacy?.Tick();
+            end.Tick();
+            ShowDragBox(game.Selection.DragBox);
+        }
+
+        void ShowDragBox(Rect? box)
+        {
+            Ui.Show(dragBox, box.HasValue);
+            if (!box.HasValue) return;
+            Vector2 topLeft = ToPanel(new Vector2(box.Value.xMin, box.Value.yMax));
+            Vector2 bottomRight = ToPanel(new Vector2(box.Value.xMax, box.Value.yMin));
+            dragBox.style.left = topLeft.x;
+            dragBox.style.top = topLeft.y;
+            dragBox.style.width = bottomRight.x - topLeft.x;
+            dragBox.style.height = bottomRight.y - topLeft.y;
+        }
+    }
+}
