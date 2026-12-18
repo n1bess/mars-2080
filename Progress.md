@@ -275,3 +275,4 @@ and `-duel "Faction,Faction,Personality,Personality,Difficulty,Seed"` (`Core/Pla
 ## Repository 18.12.2026
 - [x] Private GitHub repository `mars-2080` with README, GPL-3.0 licence and SBOM (`sbom.spdx.json`, SPDX 2.3, made by `Tools/sbom.ps1`)
 - [x] Release 0.9.0 RC2 with the ZIP and the SBOM; the ZIP no longer contains Unity's "DontShip" debug files
+- [x] Licence: GPL-3.0 plus an additional permission under section 7 for the Unity engine and the libraries it ships (`LICENSE-EXCEPTION.md`)

@@ -19,6 +19,7 @@ $game = 'SPDXRef-Package-Mars-2080'
     SPDXID = $game; name = 'Mars 2080'; versionInfo = $version; supplier = 'Organization: Mars 2080 authors'
     downloadLocation = 'NOASSERTION'; filesAnalyzed = $false; primaryPackagePurpose = 'APPLICATION'
     licenseConcluded = 'GPL-3.0-only'; licenseDeclared = 'GPL-3.0-only'; copyrightText = 'NOASSERTION'
+    licenseComments = 'GPL-3.0-only with an additional permission under section 7 for linking with the Unity engine, its packages and the libraries Unity ships with games (LICENSE-EXCEPTION.md)'
     description = 'Real-time strategy game on Mars in 2080, made with Unity; models made with Blender'
 })
 

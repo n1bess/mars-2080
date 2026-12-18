@@ -5,7 +5,7 @@
     "name":  "Mars 2080 0.9.0-rc2",
     "documentNamespace":  "https://github.com/n1bess/mars-2080/spdx/0.9.0-rc2",
     "creationInfo":  {
-                         "created":  "2026-12-18T17:43:01Z",
+                         "created":  "2026-12-18T17:49:18Z",
                          "creators":  [
                                           "Tool: Tools/sbom.ps1"
                                       ]
@@ -22,6 +22,7 @@
                          "licenseConcluded":  "GPL-3.0-only",
                          "licenseDeclared":  "GPL-3.0-only",
                          "copyrightText":  "NOASSERTION",
+                         "licenseComments":  "GPL-3.0-only with an additional permission under section 7 for linking with the Unity engine, its packages and the libraries Unity ships with games (LICENSE-EXCEPTION.md)",
                          "description":  "Real-time strategy game on Mars in 2080, made with Unity; models made with Blender"
                      },
                      {

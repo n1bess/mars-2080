@@ -152,7 +152,8 @@ SBOM as a download.
 ## License
 
 The game's own source code, scripts and assets are licensed under the
-[GNU General Public License v3.0](LICENSE).
+[GNU General Public License v3.0](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md) under
+section 7 for the Unity engine. You may build and convey the game together with the Unity runtime, Unity
+packages and the libraries Unity ships with games, without having to provide their source code.
 
-The game runs on the Unity engine. The Unity runtime, Unity packages and Microsoft runtime files in the release
-are not covered by this licence. They remain under their own terms, which are listed in the SBOM.
+These components are not covered by the GPL. They remain under their own terms, which are listed in the SBOM.
