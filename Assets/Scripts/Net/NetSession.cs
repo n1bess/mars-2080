@@ -28,6 +28,8 @@ namespace MarsGame
         Refuse = 11,    // host → guest: no seat (full, started, other version)
         Choose = 12,    // guest → host: the guest's faction
         GetReady = 13,  // guest → host: ready to start, or not any more (stage 10)
+        Chat = 14,      // both ways: a chat line; the host cleans it and passes it on (stage 11)
+        Mark = 15,      // both ways: a map ping for the allies (stage 11)
     }
 
     /// <summary>One connection: on the host one per guest, on a guest the one to the host.</summary>

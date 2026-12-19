@@ -226,6 +226,47 @@ namespace MarsGame
             }
         }
 
+        /// <summary>
+        /// A player gives up (stage 11): like a fallen Command Center, everything they own falls apart and they watch
+        /// the rest with the whole map open. With two colonies the other one wins at once; with more the match goes on
+        /// until only allies stand, whichever victory paths are on.
+        /// </summary>
+        public void Surrender(Colony colony)
+        {
+            if (State != MatchState.Running || colony == null || colony.Defeated || NetSession.IsGuest) return;
+            Debug.Log($"[Mars] {colony.Name} surrendered after {Clock:0} s");
+            if (colonies.Count <= 2)
+            {
+                EndBySurrender(colony, Opponent(colony), HomeOf(colony));
+                return;
+            }
+            Defeat(colony, true);
+            if (LastSide() is Colony survivor) EndBySurrender(colony, survivor, HomeOf(survivor));
+        }
+
+        /// <summary>The player whose surrender ended the match, if one did.</summary>
+        public Colony Quitter { get; private set; }
+
+        void EndBySurrender(Colony quitter, Colony winner, Vector3 place)
+        {
+            if (State == MatchState.Ended || NetSession.Shadow) return;
+            Quitter = quitter;
+            Winner = winner;
+            WinPath = null;
+            End(winner, SurrenderText(game.Colony), place);
+        }
+
+        /// <summary>The end of a match by surrender, as one player reads it.</summary>
+        string SurrenderText(Colony viewer)
+        {
+            if (viewer == Quitter) return "You surrendered";
+            bool won = Winner != null && Diplomacy.Allied(Winner, viewer);
+            if (colonies.Count <= 2) return won ? "The enemy surrendered" : $"{Quitter.Name} surrendered";
+            if (won) return $"The last enemy, {Quitter.Name}, surrendered";
+            List<Colony> side = Diplomacy.SideOf(Winner);
+            return $"{Names(side, viewer)} {(side.Count > 1 ? "win" : "wins")}: {Quitter.Name} surrendered";
+        }
+
         /// <summary>Someone still standing, if all who stand are allied with each other; else null.</summary>
         Colony LastSide()
         {
@@ -254,10 +295,11 @@ namespace MarsGame
         /// so it still shares the victory if its allies win.
         /// The player who is out watches the rest of the match with the whole map open.
         /// </summary>
-        void Defeat(Colony colony)
+        void Defeat(Colony colony, bool surrendered = false)
         {
             // On a LAN guest the host decides who is out
             if (NetSession.IsGuest) return;
+            Vector3 place = surrendered ? HomeOf(colony) : Record(colony).LastCommandCenterLost;
             colony.Defeated = true;
             Diplomacy.ClearOffers(colony);
             game.StopAi(colony);
@@ -268,12 +310,15 @@ namespace MarsGame
             {
                 if (building != null && building.Alive) building.Hit(1e6f, null, building.Position);
             }
-            Vector3 place = Record(colony).LastCommandCenterLost;
             // Every player hears of it; on the host the notes for LAN players go on to their computers
             foreach (Colony viewer in colonies)
             {
-                if (viewer == colony) viewer.Notify("Your Command Center has fallen. You are out and watch the rest of the match", AlertKind.Warning, place, 1f);
-                else viewer.Notify($"{colony.Name} is out of the match", Diplomacy.Allied(colony, viewer) ? AlertKind.Warning : AlertKind.Info, place, 1f);
+                if (viewer == colony)
+                {
+                    viewer.Notify(surrendered ? "You surrendered. You watch the rest of the match with the whole map open"
+                        : "Your Command Center has fallen. You are out and watch the rest of the match", AlertKind.Warning, place, 1f);
+                }
+                else viewer.Notify($"{colony.Name} {(surrendered ? "surrendered" : "is out of the match")}", Diplomacy.Allied(colony, viewer) ? AlertKind.Warning : AlertKind.Info, place, 1f);
             }
             Debug.Log($"[Mars] {colony.Name} is out after {Clock:0} s");
             Defeated?.Invoke(colony);
@@ -520,7 +565,8 @@ namespace MarsGame
         public VictoryPath? WinPath { get; private set; }
 
         /// <summary>The end of the match as one player reads it; the host sends each LAN player their own.</summary>
-        public string ReasonFor(Colony viewer) => WinPath.HasValue && viewer != null ? Describe(WinPath.Value, Winner, viewer) : Reason;
+        public string ReasonFor(Colony viewer) =>
+            viewer == null ? Reason : Quitter != null ? SurrenderText(viewer) : WinPath.HasValue ? Describe(WinPath.Value, Winner, viewer) : Reason;
 
         string Describe(VictoryPath path, Colony winner, Colony viewer)
         {

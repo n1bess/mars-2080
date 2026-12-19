@@ -68,7 +68,7 @@ namespace MarsGame
             float dt = Time.unscaledDeltaTime;
             Vector2 pan = Vector2.zero;
 
-            Keyboard keyboard = Cinematic ? null : Keyboard.current;
+            Keyboard keyboard = Cinematic || ChatPanel.Typing ? null : Keyboard.current;
             if (keyboard != null && !keyboard.ctrlKey.isPressed)
             {
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) pan.y += 1f;

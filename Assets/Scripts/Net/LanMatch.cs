@@ -562,7 +562,7 @@ namespace MarsGame
     /// and runs the guests' orders; a guest follows that state, shows the host's notes and asks the host for everything
     /// it does. A lost connection pauses the match for a minute; then the host's AI takes over that colony.
     /// </summary>
-    public sealed class LanMatch : MonoBehaviour
+    public sealed partial class LanMatch : MonoBehaviour
     {
         public const float SnapshotSeconds = 0.2f;
         public static float WaitSeconds = 60f;
@@ -867,6 +867,12 @@ namespace MarsGame
                     // Leaving on purpose: no point in waiting
                     TakeOver(peer.Seat);
                     break;
+                case NetMessage.Chat when game.Match.State == MatchState.Running:
+                    HostHearsChat(reader, peer);
+                    break;
+                case NetMessage.Mark when game.Match.State == MatchState.Running:
+                    HostHearsMark(reader, peer);
+                    break;
             }
         }
 
@@ -885,6 +891,12 @@ namespace MarsGame
                     break;
                 case NetMessage.Snapshot:
                     ApplySnapshot(reader);
+                    break;
+                case NetMessage.Chat:
+                    GuestHearsChat(reader);
+                    break;
+                case NetMessage.Mark:
+                    GuestHearsMark(reader);
                     break;
                 case NetMessage.Alert:
                     string text = reader.ReadString();
@@ -1130,14 +1142,16 @@ namespace MarsGame
             foreach (Unit unit in new List<Unit>(game.Units.Units))
             {
                 if (unit == null || !unit.Alive || seenUnits.Contains(unit.NetId)) continue;
-                // Healthy units that vanish were packed up or retired; the others fell
-                bool quietly = !lastUnitHealth.TryGetValue(unit.NetId, out float share) || share > 0.5f;
+                // Healthy units that vanish were packed up or retired; the others fell, and so does all of a colony that is out
+                bool quietly = (!lastUnitHealth.TryGetValue(unit.NetId, out float share) || share > 0.5f) && !unit.Owner.Defeated;
                 unit.NetDie(quietly);
+                // A quiet end leaves no death behind to take the unit off the list: without this the list kept destroyed units
+                if (quietly) game.Units.Forget(unit);
             }
             foreach (Building building in new List<Building>(game.Buildings.All))
             {
                 if (building == null || !building.Alive || seenBuildings.Contains(building.NetId)) continue;
-                bool quietly = !lastBuildingHealth.TryGetValue(building.NetId, out float share) || share > 0.35f;
+                bool quietly = (!lastBuildingHealth.TryGetValue(building.NetId, out float share) || share > 0.35f) && !building.Colony.Defeated;
                 if (quietly) game.Buildings.Remove(building, 0f);
                 else building.Hit(building.Health + building.MaxHealth, null, building.Position);
             }

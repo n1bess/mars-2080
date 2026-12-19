@@ -180,6 +180,12 @@ namespace MarsGame
         }
 
         /// <summary>Takes a unit off the map without a death, for example when a Mobile Outpost unfolds.</summary>
+        /// <summary>LAN guest: a unit the host's state no longer holds, already gone, leaves the list.</summary>
+        public void Forget(Unit unit)
+        {
+            if (units.Remove(unit)) listVersion++;
+        }
+
         public void Retire(Unit unit)
         {
             units.Remove(unit);

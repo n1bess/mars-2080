@@ -270,7 +270,7 @@ All four areas matter to you ✅. Concrete proposals 💡:
 
 ## 13. Deliberately not included
 
-Multiplayer, campaign, meteorites, map editor, space battles, negotiations with the enemy.
+Online multiplayer over the internet (LAN only), campaign, meteorites, map editor, space battles, negotiations with the enemy.
 
 ## 14. Development order 💡
 
@@ -349,3 +349,16 @@ First change request for the public release candidate: LAN parties with up to ei
 | Nicknames (18.12.2026) | In a LAN game every player gives a short nickname of 2 to 16 characters, filled in with the computer's name and kept for next time. It shows with the colour, e.g. "Anna (Turquoise)", in the lobby, the seat table, the Diplomacy window, the notices ("Anna paused") and the end screen; AI seats read "AI Red". The host checks every name it receives: too long, control and formatting characters are cut, so nobody can change the screen with a name ✅ |
 | Ready (18.12.2026) | Every guest confirms with "Ready"; the lobby shows a ✓ for everyone who is. AI seats are always ready. When the host changes teams, map or victory conditions, everyone's ready falls back, so nobody starts with settings they have not seen. The host is ready with "Start Match" ✅ |
 | Start (18.12.2026) | When everyone is ready, the host included, a countdown of 5 seconds runs for all and then the match starts. Taking back ready, a player leaving or a change of settings stops the countdown ✅ |
+
+## Stage 11: talking in LAN matches (decisions 19.12.2026)
+
+From the list of improvements after RC4. Snapshots filtered by sight were proposed too and set aside.
+
+| Topic | Decision |
+|---|---|
+| Chat | In LAN matches only. Enter opens a chat line to your allies, Shift+Enter one to everyone; the line says whom it goes to. Enter sends, Esc closes. Up to 100 characters, cleaned of markup by the host like nicknames; the host also drops floods ✅ |
+| Chat display | The last messages show on the left above the selection panel for a few seconds (above the minimap sits the key help), with the sender's name in their colour: "Anna (Turquoise): …", "[All]" in front of a message to everyone 💡 |
+| Map pings | Alt+click on the ground or on the minimap: a marker in your colour blinks there for you and your allies for 5 seconds, with a short tone and a line in the chat ("Anna (Turquoise) marks a place"). Clicking the line moves the camera there. One kind only ✅ |
+| Surrender | In the pause menu, with a confirmation, in every match with more than one colony. Like a fallen Command Center: everything collapses and you watch the rest with the whole map open. Allies play on; with two players the other wins ✅ |
+| Players who are out | See the whole map as before; they chat only with others who are out, and cannot ping, so nobody who sees everything can tell their allies where the enemy is ✅ |
+| Version | 0.9.0 RC5 ✅ |

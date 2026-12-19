@@ -23,6 +23,9 @@ namespace MarsGame
         int failures, errors;
         GameBootstrap game;
 
+        // Every chat line and ping that reached this computer (stage 11)
+        readonly List<TalkLine> heard = new List<TalkLine>();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void StartIfRequested()
         {
@@ -63,6 +66,7 @@ namespace MarsGame
         {
             Directory.CreateDirectory(folder);
             Application.logMessageReceived += OnLog;
+            LanMatch.Heard += line => heard.Add(line);
             Log($"LAN test as {(host ? "host" : "guest")}");
             yield return new WaitForSecondsRealtime(2f);
             game = FindAnyObjectByType<GameBootstrap>();
@@ -168,6 +172,7 @@ namespace MarsGame
             yield return new WaitForSecondsRealtime(5f);
             game.SetPaused(false);
             Check("The match runs again after the pause", Time.timeScale > 0f, "");
+            yield return HostTalks();
 
             // The guest drops and comes back
             yield return Until(() => LanMatch.Current.Notice != null && LanMatch.Current.Notice.Contains("lost"), 90f);
@@ -184,6 +189,36 @@ namespace MarsGame
             Check("The match runs on with the AI", game.Match.State == MatchState.Running && Time.timeScale > 0f, $"{Time.timeScale}");
             Log($"Snapshots sent: {LanMatch.Current.SnapshotsSent}");
             Shot("lan_host");
+
+            // Giving up ends a match of two at once (stage 11)
+            Colony other = game.Enemy;
+            Check("The pause menu offers to surrender", game.CanSurrender && game.Hud.Has("surrender"), "");
+            game.Surrender();
+            Check("Surrendering ends the match: the other side wins", game.Match.State == MatchState.Ended && game.Match.Winner == other, game.Match.Reason);
+            Check("Each side reads the surrender from its own side", game.Match.ReasonFor(game.Colony) == "You surrendered" && game.Match.ReasonFor(other) == "The enemy surrendered",
+                $"{game.Match.ReasonFor(game.Colony)} / {game.Match.ReasonFor(other)}");
+            yield return new WaitForSecondsRealtime(2f);
+        }
+
+        /// <summary>Stage 11, host of two: the guest's lines arrive cleaned, its lines and pings for allies do not, floods are cut.</summary>
+        IEnumerator HostTalks()
+        {
+            Colony red = game.Enemy;
+            yield return Until(() => heard.Exists(line => line.Text.Contains("wp")), 60f);
+            TalkLine? greeting = heard.Find(line => line.Text.Contains("wp"));
+            Check("The guest's line to everyone arrives", greeting.HasValue && greeting.Value.From == red && greeting.Value.All, greeting?.Text);
+            Check("The host cleans the line: no control or invisible characters, tags stay plain text",
+                greeting.HasValue && greeting.Value.Text == "<b>gg</b> wp", greeting?.Text);
+            yield return Until(() => heard.Exists(line => line.Text.StartsWith("spam")), 30f);
+            yield return new WaitForSecondsRealtime(2f);
+            int spam = heard.FindAll(line => line.Text.StartsWith("spam")).Count;
+            Check("A flood of lines is cut by the host", spam > 0 && spam < 10 && LanMatch.Current.TalkDropped > 0, $"{spam} of 10 arrived, {LanMatch.Current.TalkDropped} dropped");
+            Check("The enemy's line to its allies stays secret", !heard.Exists(line => line.Text.Contains("secret")), "");
+            Check("The enemy's map ping stays secret", !heard.Exists(line => line.Place.HasValue), "");
+            Check("The chat shows the lines", game.Hud.Chat.Received >= 2 && game.Hud.Root.Q("chat").Q(className: "chat-line") != null, $"{game.Hud.Chat.Received}");
+            Shot("lan_host_chat");
+            game.Hud.Chat.SendForTest("hello Red", true);
+            Check("The host's own line shows here, too", heard.Exists(line => line.Text == "hello Red" && line.From == game.Colony), "");
         }
 
         // ---- Guest ----
@@ -244,6 +279,7 @@ namespace MarsGame
             yield return Until(() => !game.Paused, 30f);
             Check("The pause ends for both", !game.Paused, "");
             yield return new WaitForSecondsRealtime(3f);
+            yield return GuestTalks();
 
             // Pulled cable: the guest reconnects, loads the match anew and catches up
             int ownUnits = CountAll(game.Colony);
@@ -261,6 +297,35 @@ namespace MarsGame
             Check("The host's units are back", game != null && CountAll(game.Enemy) >= hostUnits, $"{hostUnits} → {(game != null ? CountAll(game.Enemy) : -1)}");
             Check("The clock caught up", game != null && game.Match.Clock >= clockBefore - 0.5f, $"{clockBefore:0} → {game?.Match.Clock:0} s");
             Shot("lan_guest_back");
+        }
+
+        /// <summary>Stage 11, guest of two: writes, pings and floods; gets its own lines back and the host's line.</summary>
+        IEnumerator GuestTalks()
+        {
+            Check("Enter opens a line to the allies", OpenChat(false) == "To allies (none of them human):", game.Hud.Chat.Addressee());
+            game.Hud.Chat.Close();
+            Check("Shift+Enter opens a line to everyone", OpenChat(true) == "To everyone:", game.Hud.Chat.Addressee());
+            game.Hud.Chat.Close();
+            game.Hud.Chat.SendForTest("<b>gg</b>\u0007   wp\u200B", true);
+            game.Hud.Chat.SendForTest("secret plan", false);
+            Vector3 mark = game.Map.OnGround(game.Map.Starts[1] + new Vector3(12f, 0f, 0f));
+            LanMatch.Current.Mark(mark);
+            yield return Until(() => heard.Exists(line => line.Text == "secret plan") && heard.Exists(line => line.Place.HasValue), 20f);
+            Check("A line to the allies comes back to the sender", heard.Exists(line => line.Text == "secret plan" && !line.All), "");
+            TalkLine? ping = heard.Find(line => line.Place.HasValue);
+            Check("The own map ping shows where it was set", ping.HasValue && Flat(ping.Value.Place.Value - mark) < 1f && game.Pings.All.Count > 0, $"{(ping.HasValue ? Flat(ping.Value.Place.Value - mark) : -1f):0.0} m");
+            Shot("lan_guest_chat");
+            for (int i = 0; i < 10; i++) game.Hud.Chat.SendForTest($"spam {i}", true);
+            yield return Until(() => heard.Exists(line => line.Text == "hello Red"), 60f);
+            TalkLine? hello = heard.Find(line => line.Text == "hello Red");
+            Check("The host's line to everyone arrives with its sender", hello.HasValue && hello.Value.From == game.Enemy && hello.Value.All, "");
+            yield return new WaitForSecondsRealtime(2f);
+        }
+
+        string OpenChat(bool all)
+        {
+            game.Hud.Chat.Open(all);
+            return game.Hud.Chat.Addressee();
         }
 
         bool Started()

@@ -106,7 +106,7 @@ namespace MarsGame
             ShowPower();
             ShowRange();
             if (!IsActive || Mouse.current == null) return;
-            Keyboard keyboard = Keyboard.current;
+            Keyboard keyboard = ChatPanel.Typing ? null : Keyboard.current;
             Mouse mouse = Mouse.current;
             if (mouse.rightButton.wasPressedThisFrame || !HasBuilder())
             {

@@ -1645,3 +1645,73 @@
     font-size: 13px;
     color: rgba(226, 190, 164, 0.62);
 }
+
+/* LAN chat (stage 11): on the left above the selection panel, newest line at the bottom */
+.chat {
+    position: absolute;
+    left: 24px;
+    bottom: 360px;
+    width: 520px;
+    flex-direction: column;
+}
+
+.chat-log {
+    flex-direction: column;
+}
+
+.chat-line {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 4px 10px;
+    background-color: rgba(14, 16, 21, 0.78);
+    border-radius: 4px;
+}
+
+.chat-part {
+    font-size: 16px;
+    white-space: normal;
+    margin-right: 6px;
+}
+
+.chat-all {
+    color: rgb(250, 214, 140);
+}
+
+.chat-name {
+    -unity-font-style: bold;
+}
+
+.chat-text {
+    color: rgb(240, 240, 236);
+    flex-shrink: 1;
+}
+
+.chat-mark {
+    color: rgb(200, 210, 222);
+    -unity-font-style: italic;
+}
+
+.chat-input {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+    padding: 4px 4px 4px 10px;
+    background-color: rgba(26, 15, 11, 0.94);
+    border-left-width: 4px;
+    border-left-color: rgb(226, 120, 58);
+    border-radius: 4px;
+}
+
+.chat-to {
+    font-size: 16px;
+    color: rgb(250, 214, 140);
+    margin-right: 6px;
+}
+
+.chat-field {
+    flex-grow: 1;
+    font-size: 16px;
+    margin: 0;
+}

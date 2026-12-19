@@ -8,7 +8,7 @@ the planet, against the AI or against friends on the local network.
 
 ![A colony at dawn](Docs/screenshots/colony.jpg)
 
-> **Status:** release candidate 0.9.0 RC4. The game is complete and playable; it is being tested before 1.0.
+> **Status:** release candidate 0.9.0 RC5. The game is complete and playable; it is being tested before 1.0.
 
 ## Features
 
@@ -75,6 +75,9 @@ yet on a Linux computer with its own graphics driver. Please report what you fin
 One player chooses *LAN Game → Host a game*. The others find the game in the list, or type the host's IP address and choose *Join*.
 Everyone types a short nickname first; the others see it next to the colour, such as "Anna (Turquoise)". In the lobby each
 player presses *Ready*. When everyone is ready and the host has pressed *Start Match*, the match starts after a five-second countdown.
+In the match, Enter opens the chat to your allies and Shift+Enter to everyone; Alt+click on the map or the minimap marks a place
+for your allies. *Surrender* in the menu gives up: your colony falls and you watch the rest with the whole map open, chatting
+only with other players who are out.
 All players need exactly the same version. The start page shows the version and build time at the bottom.
 Windows and Linux players of the same release can play together.
 When asked, allow the game through the Windows firewall. On Linux, open the ports if a firewall is active. The game uses TCP port 47820 for the match and UDP port 47821
@@ -99,6 +102,8 @@ the fastest computer should host.
 | WASD / screen edge, mouse wheel, Q / E | Move, zoom and rotate the camera |
 | C | Next building category |
 | F1 / F2 / F3 | Controls help, research tree, diplomacy |
+| Enter / Shift+Enter | LAN: chat to your allies / to everyone |
+| Alt + click | LAN: mark a place for your allies (also on the minimap) |
 | Esc | Menu |
 
 ## Building from source

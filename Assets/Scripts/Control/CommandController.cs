@@ -24,7 +24,7 @@ namespace MarsGame
 
         public void Tick(bool pointerOverUi)
         {
-            Keyboard keyboard = Keyboard.current;
+            Keyboard keyboard = ChatPanel.Typing ? null : Keyboard.current;
             if (keyboard != null && keyboard.xKey.wasPressedThisFrame)
             {
                 foreach (Unit unit in selection.Selected) unit.Stop();

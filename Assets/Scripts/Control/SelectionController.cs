@@ -46,7 +46,7 @@ namespace MarsGame
 
         public void Tick(bool pointerOverUi)
         {
-            Keyboard keyboard = Keyboard.current;
+            Keyboard keyboard = ChatPanel.Typing ? null : Keyboard.current;
             bool add = keyboard != null && keyboard.shiftKey.isPressed;
             if (Mouse.current != null) TickMouse(Mouse.current, add, pointerOverUi);
             if (keyboard != null) TickKeyboard(keyboard);

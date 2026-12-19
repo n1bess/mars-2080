@@ -43,6 +43,9 @@ namespace MarsGame
         public CommandController Commands { get; private set; }
         public BuildPlacer Placer { get; private set; }
         public MoveMarkers Markers { get; private set; }
+
+        /// <summary>Map pings of the LAN allies (stage 11).</summary>
+        public MapPings Pings { get; private set; }
         public RtsCamera Camera => rtsCamera;
         public Hud Hud { get; private set; }
         public GameAssets Assets => assets;
@@ -83,6 +86,8 @@ namespace MarsGame
             var markers = new GameObject("Target markers").AddComponent<MoveMarkers>();
             markers.Initialize(assets.MarkerMaterial);
             Markers = markers;
+            Pings = new GameObject("Map pings").AddComponent<MapPings>();
+            Pings.Initialize(assets.MarkerMaterial, Map);
 
             Vector3 start = Map.Starts[NetSession.LocalTeam];
             Quaternion facing = Scenery.FacingCenter(start);
@@ -469,6 +474,10 @@ namespace MarsGame
         {
             Keyboard keyboard = Keyboard.current;
             bool playing = Match.State == MatchState.Running;
+            // LAN chat first: while its line is open, the keys are letters, not commands
+            LanMatch lan = LanMatch.Current;
+            Hud.Chat.TickKeys(keyboard, playing && !Paused && lan != null && lan.CanTalk);
+            if (ChatPanel.Typing) keyboard = null;
             if (!playing)
             {
                 if (Match.State == MatchState.Ended && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Hud.SkipEndFlight();
@@ -497,9 +506,10 @@ namespace MarsGame
                 rtsCamera.Tick(overUi);
                 // While placing a building, mouse clicks belong to the blueprint alone
                 bool placing = Placer.IsActive;
+                bool marked = !placing && !Commands.Aiming && TryMark(overUi);
                 Placer.Tick(overUi);
                 if (Commands.Aiming) Commands.TickAim(overUi);
-                else if (!placing)
+                else if (!placing && !marked)
                 {
                     Selection.Tick(overUi);
                     Commands.Tick(overUi);
@@ -508,6 +518,27 @@ namespace MarsGame
             }
             Hud.Tick();
         }
+
+        /// <summary>LAN: Alt+click on the ground marks the place for the allies (stage 11). Offline it selects as ever.</summary>
+        bool TryMark(bool overUi)
+        {
+            Mouse mouse = Mouse.current;
+            Keyboard keyboard = Keyboard.current;
+            if (overUi || mouse == null || keyboard == null || !keyboard.altKey.isPressed || !mouse.leftButton.wasPressedThisFrame) return false;
+            LanMatch lan = LanMatch.Current;
+            if (lan == null || !lan.CanMark) return false;
+            if (Map.Raycast(rtsCamera.View.ScreenPointToRay(mouse.position.ReadValue()), out Vector3 point)) lan.Mark(point);
+            return true;
+        }
+
+        /// <summary>The player on this computer gives up (stage 11); on a LAN guest the host decides.</summary>
+        public void Surrender()
+        {
+            if (Paused) SetPaused(false);
+            Orders.Issue(new Order { Kind = OrderKind.Surrender });
+        }
+
+        public bool CanSurrender => !MatchSettings.Practice && Match.State == MatchState.Running && !Colony.Defeated && Colonies.Count >= 2;
 
         public void SetPaused(bool paused) => SetPaused(paused, true);
 

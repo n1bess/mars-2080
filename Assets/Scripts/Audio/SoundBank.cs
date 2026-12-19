@@ -5,7 +5,8 @@ namespace MarsGame
     public enum SoundKind
     {
         Rifle, Pistol, Sniper, Cannon, Launch, Shell, Explosion, Ping, Radio1, Radio2, Click,
-        SignalAttack, SignalStorm, SignalInfo, SignalResearch, SignalDone
+        SignalAttack, SignalStorm, SignalInfo, SignalResearch, SignalDone,
+        Marker, Chat
     }
 
     /// <summary>
@@ -49,6 +50,9 @@ namespace MarsGame
             clips[(int)SoundKind.SignalInfo] = Clip("SignalInfo", Tones(new[] { 880f, 1320f }, 0.14f, 0.01f, 0.22f, false));
             clips[(int)SoundKind.SignalResearch] = Clip("SignalResearch", Tones(new[] { 523f, 659f, 784f, 1047f }, 0.12f, 0.01f, 0.25f, false));
             clips[(int)SoundKind.SignalDone] = Clip("SignalDone", Tones(new[] { 784f, 1047f }, 0.12f, 0.01f, 0.2f, false));
+            // LAN (stage 11): a bright double knock for a map ping, one soft high tone for a chat line
+            clips[(int)SoundKind.Marker] = Clip("Marker", Tones(new[] { 1175f, 1568f, 1175f }, 0.09f, 0.005f, 0.26f, false));
+            clips[(int)SoundKind.Chat] = Clip("Chat", Tones(new[] { 1319f }, 0.1f, 0.006f, 0.16f, false));
             Calm = Clip("Music calm", Music(random, false));
             Driving = Clip("Music driving", Music(random, true));
         }

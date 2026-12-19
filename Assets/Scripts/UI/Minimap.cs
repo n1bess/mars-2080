@@ -41,6 +41,12 @@ namespace MarsGame
 
             view.RegisterCallback<PointerDownEvent>(e =>
             {
+                // LAN: Alt+click marks the place for the allies (stage 11)
+                if (e.button == 0 && e.altKey && LanMatch.Current != null && LanMatch.Current.CanMark)
+                {
+                    LanMatch.Current.Mark(ToWorld(e.localPosition));
+                    return;
+                }
                 if (e.button == 1) game.Commands.CommandTo(ToWorld(e.localPosition), e.shiftKey);
                 if (e.button != 0) return;
                 dragging = true;
@@ -163,6 +169,25 @@ namespace MarsGame
             }
             DrawView(p);
             DrawAlert(p);
+            DrawPings(p);
+        }
+
+        /// <summary>Map pings of the allies: rings in the sender's colour that pulse outwards.</summary>
+        void DrawPings(Painter2D p)
+        {
+            foreach (MapPings.Ping ping in game.Pings.All)
+            {
+                if (!ping.Active) continue;
+                float beat = Mathf.Repeat(ping.Age, 1f);
+                float fade = Mathf.Clamp01((MapPings.Seconds - ping.Age) / 0.6f);
+                Vector2 at = ToMap(ping.Place);
+                Dot(p, at, 4f, new Color(ping.Color.r, ping.Color.g, ping.Color.b, fade));
+                p.strokeColor = new Color(ping.Color.r, ping.Color.g, ping.Color.b, (1f - beat) * fade);
+                p.lineWidth = 2.5f;
+                p.BeginPath();
+                p.Arc(at, 5f + beat * 16f, 0f, 360f);
+                p.Stroke();
+            }
         }
 
         static readonly Color AllyRing = new Color(0.92f, 0.96f, 1f, 0.75f);

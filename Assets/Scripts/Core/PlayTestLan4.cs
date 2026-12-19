@@ -115,6 +115,15 @@ namespace MarsGame
             Check("The AI takes over Red, Green stays a player", LanMatch.Current.TookOver(1) && !LanMatch.Current.TookOver(2) && game.Ais.Count == 2, $"{game.Ais.Count}");
             yield return new WaitForSecondsRealtime(6f);
             Check("The match runs on", game.Match.State == MatchState.Running && Time.timeScale > 0f && LanLobby.PeerAt(2) != null, $"{Time.timeScale}");
+
+            // Stage 11: Green, Blue's ally, pings and writes to its allies, then surrenders and talks as a player who is out
+            green = SeatColony(2);
+            yield return Until(() => green.Defeated, 120f);
+            Check("An ally's ping reaches the host", heard.Exists(line => line.From == green && line.Place.HasValue), "");
+            Check("An ally's line to its allies reaches the host", heard.Exists(line => line.From == green && line.Text == "Green here" && !line.All), "");
+            Check("Green surrenders: out, the match goes on", green.Defeated && game.Match.State == MatchState.Running, "");
+            yield return new WaitForSecondsRealtime(8f);
+            Check("A player who is out cannot tell the others", !heard.Exists(line => line.Text == "ghost info"), "");
             Log($"Snapshots sent: {LanMatch.Current.SnapshotsSent}");
             Shot("lan4_host_end");
         }
@@ -222,6 +231,26 @@ namespace MarsGame
             Check("Green is back on its own seat", Started() && game.Colony.Seat == 2 && NetSession.Current.Connected, LanMatch.Current?.Notice);
             Check("Green's units are back", game != null && CountAll(game.Colony) >= ownUnits, $"{ownUnits} → {(game != null ? CountAll(game.Colony) : -1)}");
             Check("The alliance is still there after coming back", Diplomacy.Allied(game.Colony, game.Colonies[0]), "");
+
+            // Stage 11: a ping and a line for the allies, then surrender and talk as a player who is out
+            yield return new WaitForSecondsRealtime(2f);
+            Check("With a human ally the line goes to the allies", OpenChat(false) == "To allies:", game.Hud.Chat.Addressee());
+            game.Hud.Chat.Close();
+            LanMatch.Current.Mark(game.Map.Starts[2]);
+            game.Hud.Chat.SendForTest("Green here", false);
+            yield return Until(() => heard.Exists(line => line.Text == "Green here"), 20f);
+            Check("Green's own line comes back", heard.Exists(line => line.Text == "Green here"), "");
+            yield return new WaitForSecondsRealtime(2f);
+            game.Surrender();
+            yield return Until(() => game.Colony.Defeated, 20f);
+            Check("Green is out after surrendering and watches", game.Colony.Defeated && game.Match.Watching && game.Match.State == MatchState.Running, "");
+            Check("A player who is out cannot ping", !LanMatch.Current.CanMark, "");
+            Check("A player who is out talks only to others who are out", OpenChat(true) == "To others who are out:", game.Hud.Chat.Addressee());
+            game.Hud.Chat.Close();
+            game.Hud.Chat.SendForTest("ghost info", true);
+            yield return Until(() => heard.Exists(line => line.Text == "ghost info"), 20f);
+            Check("The line of a player who is out comes back to them", heard.Exists(line => line.Text == "ghost info"), "");
+            Shot("lan4_green_out");
 
             // The host leaves at the end of its test: the match ends here, too
             yield return Until(() => game == null || game.Match.State == MatchState.Ended || !NetSession.Online, 180f);

@@ -43,6 +43,9 @@ namespace MarsGame
         ResearchWindow research;
         DiplomacyWindow diplomacy;
 
+        /// <summary>LAN chat and the lines of map pings (stage 11).</summary>
+        public ChatPanel Chat { get; private set; }
+
         public void Initialize(GameBootstrap owner, PanelSettings settings)
         {
             game = owner;
@@ -57,6 +60,7 @@ namespace MarsGame
             BuildHelp();
             commands = new CommandPanel(root, game);
             minimap = new Minimap(root, game, alerts);
+            Chat = new ChatPanel(root, game);
             dragBox = Ui.Add(root, "drag-box");
             objectives = new ObjectivePanel(root, game);
             BuildMenu();
@@ -84,13 +88,20 @@ namespace MarsGame
 
         public void HideEnd() => end.Hide();
 
-        void OnDestroy() => minimap?.Dispose();
+        void OnDestroy()
+        {
+            minimap?.Dispose();
+            Chat?.Dispose();
+        }
 
         void BuildHelp()
         {
             help = Ui.Add(root, "help", true);
             Ui.AddLabel(help, "Controls", "help-title");
-            foreach ((string key, string action) in Controls)
+            var rows = new System.Collections.Generic.List<(string, string)>(Controls);
+            // LAN only (stage 11), just before the help key itself
+            if (NetSession.Online) rows.Insert(rows.Count - 2, ("Enter / Alt + click", "Chat, mark a place for allies"));
+            foreach ((string key, string action) in rows)
             {
                 VisualElement row = Ui.Add(help, "help-row");
                 Ui.AddLabel(row, key, "help-key");
@@ -99,6 +110,7 @@ namespace MarsGame
         }
 
         VisualElement menuButtons, menuPanel;
+        Button surrender;
 
         void BuildMenu()
         {
@@ -115,6 +127,7 @@ namespace MarsGame
             });
             if (!NetSession.Online) Ui.AddButton(menuButtons, "load", "Load Game", "menu-button", () => ShowSaves(menuPanel, Back));
             Ui.AddButton(menuButtons, "settings", "Settings", "menu-button", () => ShowSettings(menuPanel, Back));
+            if (!MatchSettings.Practice) surrender = Ui.AddButton(menuButtons, "surrender", "Surrender", "menu-button", AskSurrender);
             Ui.AddButton(menuButtons, "new-map", NetSession.Online ? "Leave Match" : "New Map", "menu-button", game.StartNewMap);
             Ui.AddButton(menuButtons, "quit", "Quit Game", "menu-button", GameBootstrap.Quit);
             Back();
@@ -124,6 +137,20 @@ namespace MarsGame
                 menuPanel.Clear();
                 Ui.Show(menuPanel, false);
                 Ui.Show(menuButtons, true);
+            }
+
+            // Stage 11: giving up needs a second click
+            void AskSurrender()
+            {
+                menuPanel.Clear();
+                Ui.Show(menuButtons, false);
+                Ui.Show(menuPanel, true);
+                Ui.AddLabel(menuPanel, "Surrender?", "menu-heading");
+                string what = game.Colonies.Count <= 2 ? "The match ends and the other side wins."
+                    : "Everything you own falls apart and you watch the rest of the match with the whole map open. Your allies play on.";
+                Ui.AddLabel(menuPanel, what, "menu-note");
+                Ui.AddButton(menuPanel, "surrender-confirm", "Surrender", "menu-button", game.Surrender);
+                Ui.AddButton(menuPanel, "surrender-back", "Back", "menu-button", Back);
             }
         }
 
@@ -239,6 +266,8 @@ namespace MarsGame
 
         public void ShowMenu(bool visible)
         {
+            if (visible) Chat.Close();
+            if (surrender != null) Ui.Show(surrender, game.CanSurrender);
             Ui.Show(menu, visible);
             menuPanel.Clear();
             Ui.Show(menuPanel, false);
@@ -299,6 +328,7 @@ namespace MarsGame
             ShowLanNotice();
             bar.Tick();
             alerts.Tick();
+            Chat.Tick();
             minimap.Tick();
             commands.Tick();
             objectives.Tick();

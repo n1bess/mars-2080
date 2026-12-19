@@ -2,10 +2,10 @@
     "spdxVersion":  "SPDX-2.3",
     "dataLicense":  "CC0-1.0",
     "SPDXID":  "SPDXRef-DOCUMENT",
-    "name":  "Mars 2080 0.9.0-rc4",
-    "documentNamespace":  "https://github.com/n1bess/mars-2080/spdx/0.9.0-rc4",
+    "name":  "Mars 2080 0.9.0-rc5",
+    "documentNamespace":  "https://github.com/n1bess/mars-2080/spdx/0.9.0-rc5",
     "creationInfo":  {
-                         "created":  "2026-12-18T20:12:37Z",
+                         "created":  "2026-12-19T10:56:27Z",
                          "creators":  [
                                           "Tool: Tools/sbom.ps1"
                                       ]
@@ -14,7 +14,7 @@
                      {
                          "SPDXID":  "SPDXRef-Package-Mars-2080",
                          "name":  "Mars 2080",
-                         "versionInfo":  "0.9.0-rc4",
+                         "versionInfo":  "0.9.0-rc5",
                          "supplier":  "Organization: Mars 2080 authors",
                          "downloadLocation":  "NOASSERTION",
                          "filesAnalyzed":  false,

@@ -10,7 +10,10 @@ namespace MarsGame
         Stance, Shape, Demolish, StopDemolition, Remove, Deploy, PackUp, Unload, Trade, Destroy,
 
         /// <summary>A = the other colony, B = the step (DiplomacyStep).</summary>
-        Diplomacy
+        Diplomacy,
+
+        /// <summary>The colony gives up (stage 11).</summary>
+        Surrender
     }
 
     public enum DiplomacyStep { Offer, Accept, Decline, End }
@@ -193,6 +196,9 @@ namespace MarsGame
                         case DiplomacyStep.Decline: MarsGame.Diplomacy.Decline(actor, other); break;
                         case DiplomacyStep.End: MarsGame.Diplomacy.End(actor, other); break;
                     }
+                    break;
+                case OrderKind.Surrender:
+                    game.Match.Surrender(actor);
                     break;
             }
         }

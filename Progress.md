@@ -294,3 +294,11 @@ First change request for the public release candidate.
 - [x] Tests: `-eight` (seats, ring, ice fields, diplomacy, save, performance with seven AIs and eight armies), `lan.ps1 -Eight` (host and seven guests), LAN tests with nicknames, ready and countdown
 - [x] `Tools/lan-linux.ps1`: LAN match between the Windows and the Linux test version, the Linux one in WSL
 - [x] Linux test in WSL 2 (Ubuntu 26.04, mirrored networking, OpenGL through Mesa): LAN match with the Windows host and the Linux guest, and the other way round, all checks passed, no exceptions. The release needs no extra libraries on Ubuntu. Not yet tried: a Linux computer with its own graphics driver and Vulkan
+
+## Stage 11: talking in LAN matches 19.12.2026
+- [x] Chat: Enter to the allies, Shift+Enter to everyone; the host cleans each line (no control or invisible characters, at most 100 characters, labels without markup) and cuts floods (6 lines or pings in 8 s per guest)
+- [x] Map pings: Alt+click on the ground or the minimap; rings in the sender's colour for 5 s on the map and the minimap, a tone and a chat line that moves the camera there; only allies get them
+- [x] Surrender in the pause menu with a confirmation: with two colonies the other wins at once, with more the colony falls apart like after a lost Command Center; the end text reads from each side ("You surrendered", "The enemy surrendered")
+- [x] Players who are out see the whole map; they chat only with each other and cannot ping
+- [x] Fix: a LAN guest kept units that vanished quietly (packed up, or killed from full health in one blow) in its unit list after destroying them; a player who was out and saw the whole map got errors from the minimap. Everything of a colony that is out now also falls visibly on the guests
+- [x] Tests: the LAN tests write, ping, flood and surrender (two seats: the guest's lines for allies and its pings stay secret from the enemy; four seats: an ally's ping and line arrive, a surrendered ally talks only to others who are out)
