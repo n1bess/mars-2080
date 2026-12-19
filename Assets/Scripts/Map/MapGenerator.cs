@@ -32,7 +32,44 @@ namespace MarsGame
             // Own random sequence, so deposits and rocks stay exactly as on maps from earlier versions
             if (!MapData.Ring) PlaceVents(map, new System.Random(seed ^ 0x5eed));
             else map.Rocks.RemoveAll(rock => map.Vents.Exists(vent => FlatDistance(vent, rock.Position) < 15f));
+            LevelSteepVents(map);
             return map;
+        }
+
+        /// <summary>Most a Geothermal Plant may have between its highest and lowest corner, with some room to spare.</summary>
+        const float VentSpan = 1.2f;
+
+        /// <summary>
+        /// Whether the ground around a vent takes a Geothermal Plant in any direction: the heights within its reach
+        /// differ by little enough (before 1.0: some vents on the huge map lay on ground too steep for the plant).
+        /// </summary>
+        public static bool VentGroundFits(MapData map, Vector3 position)
+        {
+            float low = map.HeightAt(position.x, position.z), high = low;
+            for (int ring = 1; ring <= 2; ring++)
+            {
+                for (int i = 0; i < 16; i++)
+                {
+                    float angle = i * Mathf.PI / 8f;
+                    float height = map.HeightAt(position.x + Mathf.Cos(angle) * 3f * ring, position.z + Mathf.Sin(angle) * 3f * ring);
+                    low = Mathf.Min(low, height);
+                    high = Mathf.Max(high, height);
+                }
+            }
+            return high - low <= VentSpan;
+        }
+
+        /// <summary>Vents on ground too steep for the plant get level ground; maps whose vents all fit stay as they were.</summary>
+        static void LevelSteepVents(MapData map)
+        {
+            for (int i = 0; i < map.Vents.Count; i++)
+            {
+                Vector3 vent = map.Vents[i];
+                if (VentGroundFits(map, vent)) continue;
+                Level(map, vent, 8f, 14f);
+                map.Vents[i] = map.OnGround(vent);
+                map.Rocks.RemoveAll(rock => FlatDistance(vent, rock.Position) < 15f);
+            }
         }
 
         static void BuildHeights(MapData map, System.Random random, Vector2[] starts)

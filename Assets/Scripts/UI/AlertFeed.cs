@@ -36,6 +36,12 @@ namespace MarsGame
         public Vector3? LastPlace { get; private set; }
         public float LastTime { get; private set; } = -100f;
 
+        /// <summary>Hidden while the settings screen is open: nothing there to act on yet.</summary>
+        public void Hide(bool hidden) => list.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
+
+        /// <summary>Tests: whether the notifications show.</summary>
+        public bool Shown => list.resolvedStyle.display != DisplayStyle.None;
+
         /// <summary>Tests: number of notifications on screen.</summary>
         public int Count => entries.Count + (idle != null ? 1 : 0);
 

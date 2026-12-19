@@ -9,7 +9,7 @@ param([string[]]$Modes = @('final', 'four', 'eight', 'weather', 'expansion', 'fu
 $all = @{
     final = @('-final', 420); four = @('-four', 300); eight = @('-eight', 420); weather = @('-weather', 420); expansion = @('-expansion', 600)
     full = @($null, 540); combat = @('-combat', 300); ai = @('-ai', 600)
-    showcase = @('-showcase', 240); gallery = @('-gallery', 600); speed = @('-speed', 300)
+    showcase = @('-showcase', 240); gallery = @('-gallery', 600); speed = @('-speed', 300); vents = @('-vents', 1800)
 }
 if (-not (Build-TestVersion -Skip:$NoBuild)) { 'Build failed, no test'; exit 1 }
 $failed = 0

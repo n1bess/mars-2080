@@ -305,3 +305,13 @@ First change request for the public release candidate.
 - [x] Only changes: after one whole state the host sends what changed since the last one, in compact numbers, with a checksum of the whole state; a guest whose copy differs asks for the whole state. Two-player test match: 28 KB of state in all. Eight full armies (1248 units) on the huge map: 1.2 Mbit/s for seven guests instead of 15.4, the whole state 35 KB instead of 59 KB
 - [x] Linux host in WSL: about 1 fps with software rendering (llvmpipe), 60 fps on the graphics card through WSLg's Direct3D 12 driver (`lan-linux.ps1 -Gpu`); the slow frames came from drawing on the CPU alone
 - [x] Tests: the LAN tests write, ping, flood and surrender (two seats: the guest's lines for allies and its pings stay secret from the enemy; four seats: an ally's ping and line arrive, a surrendered ally talks only to others who are out)
+
+## Release 1.0.0 19.12.2026
+- [x] Version 1.0.0: the tested RC5 becomes the first final release
+- [x] The Linux version stays marked as experimental in the README and the release notes
+- [x] Settings screen: no resource bar and no notifications while setting up a match; a wider panel; three map sizes, the ones the number of players does not allow greyed out
+- [x] Steam vent check (`test.ps1 -Modes vents`): 20 maps each of the small, the large, the corner and the huge map; every vent takes a Geothermal Plant and can be reached. First run: 3 of 200 vents on the huge maps too steep for the plant, 3 of 760 vents in all out of reach
+- [x] Fix: the ground under a vent too steep for the plant is levelled; a vent nobody can walk to moves to the nearest flat, reachable place (like deposits); maps without such vents stay as they were. Second run: all 760 vents fit and can be reached
+- [x] Start page: "Against up to seven AIs or LAN players · Windows and Linux" instead of three players; Diplomacy note: three to eight players
+- [x] Tests: the settings screen with two, four and eight players shows only the allowed sizes and hides the resource bar and notifications; the final test skips its formation and card clicks, like its other clicks, when the window has no focus
+- [x] Release 1.0.0 with the Windows ZIP, the Linux archive and the SBOM

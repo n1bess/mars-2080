@@ -92,7 +92,7 @@ namespace MarsGame
     }
 
     /// <summary>
-    /// The LAN connection: one host and up to three guests, over TCP with length-prefixed messages.
+    /// The LAN connection: one host and up to seven guests, over TCP with length-prefixed messages.
     /// Running games announce themselves by UDP broadcast, so guests can list them.
     /// Lives across scene loads; messages are read on background threads and handed out on the main thread.
     /// </summary>

@@ -13,11 +13,18 @@ namespace MarsGame
         readonly VisualElement powerItem, oxygenItem, unitItem, powerFill, oxygenFill;
 
         readonly Button research;
+        readonly VisualElement element;
+
+        /// <summary>Hidden while the settings screen is open, so nothing distracts from setting up the match.</summary>
+        public void Hide(bool hidden) => element.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
+
+        /// <summary>Tests: whether the bar shows.</summary>
+        public bool Shown => element.resolvedStyle.display != DisplayStyle.None;
 
         public ResourceBar(VisualElement root, Colony owner, System.Action openResearch, System.Action toggleHelp, System.Action toggleDiplomacy = null)
         {
             colony = owner;
-            VisualElement bar = Ui.Add(root, "bar", true);
+            VisualElement bar = element = Ui.Add(root, "bar", true);
             for (int i = 0; i < Cost.Kinds; i++)
             {
                 var kind = (ResourceKind)i;

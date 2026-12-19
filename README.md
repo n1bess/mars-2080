@@ -2,13 +2,13 @@
 
 **Build a colony. Hold the ice. Win the red planet.**
 
-Mars 2080 is a real-time strategy game for Windows and Linux in the spirit of the classic base-building RTS games.
+Mars 2080 is a real-time strategy game for Windows, with an experimental Linux version, in the spirit of the classic base-building RTS games.
 Two factions build colonies on Mars, mine ice, iron and silicon, research new technology and fight for
 the planet, against the AI or against friends on the local network.
 
 ![A colony at dawn](Docs/screenshots/colony.jpg)
 
-> **Status:** release candidate 0.9.0 RC5. The game is complete and playable; it is being tested before 1.0.
+> **Status:** version 1.0.0, the first final release. The Linux version is still experimental.
 
 ## Features
 
@@ -147,6 +147,7 @@ keyboard input, check the results and take screenshots. The release version cont
 ```powershell
 .\Tools\test.ps1                      # all modes: final, four, eight, weather, expansion, full, combat, ai (~55 min)
 .\Tools\test.ps1 -Modes combat,final  # selected modes
+.\Tools\test.ps1 -Modes vents        # steam vents on 80 maps of every size: each takes a Geothermal Plant and can be reached (~20 min)
 .\Tools\lan.ps1                       # LAN match, host and guest on this computer
 .\Tools\lan.ps1 -Four                 # four seats: host, two guests and an AI
 .\Tools\lan.ps1 -Eight                # eight seats on the huge map: host and seven guests (needs a strong computer)

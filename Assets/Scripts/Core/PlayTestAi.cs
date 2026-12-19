@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace MarsGame
 {
@@ -45,10 +46,35 @@ namespace MarsGame
             yield break;
         }
 
+        /// <summary>
+        /// The settings screen before 1.0: only the map sizes the number of players allows can be chosen, the others are
+        /// greyed out; no resource bar and no notifications distract while setting up.
+        /// </summary>
+        IEnumerator SetupSizes(string players, bool small, bool large, bool huge, int chosen)
+        {
+            yield return Seconds(0.3f);
+            string[] names = { "size-Small", "size-Large", "size-Huge" };
+            bool[] wanted = { small, large, huge };
+            bool right = true;
+            var found = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                VisualElement button = game.Hud.Root.Q(names[i]);
+                bool enabled = button != null && button.enabledSelf;
+                bool on = button != null && button.ClassListContains("setup-choice-on");
+                right &= button != null && enabled == wanted[i] && on == (i == chosen);
+                found.Add($"{names[i].Substring(5)} {(enabled ? "open" : "grey")}{(on ? ", on" : "")}");
+            }
+            Check($"{players}: only the allowed map sizes can be chosen", right, string.Join(" · ", found));
+            Check($"{players}: no resource bar and no notifications while setting up", !game.Hud.BarShown && !game.Hud.AlertsShown,
+                $"bar {game.Hud.BarShown}, notifications {game.Hud.AlertsShown}");
+        }
+
         IEnumerator SetupScreenChoices()
         {
             Check("Settings screen shown before the match", game.Hud.Setup != null && game.Hud.Setup.Open && game.Hud.Has("start-match"), game.Hud.Setup != null);
             Check("Game waits while choosing", Time.timeScale == 0f && Match.State == MatchState.Setup, $"{Time.timeScale}, {Match.State}");
+            yield return SetupSizes("Two players", true, true, false, 0);
             yield return Seconds(1f);
             yield return Shot("a01_settings");
             if (Application.isFocused)
@@ -77,6 +103,8 @@ namespace MarsGame
             }
             yield return null;
             Check("Start Match begins the match", Match.State == MatchState.Running && Time.timeScale == 1f && !game.Hud.Setup.Open, Match.State);
+            yield return Seconds(0.3f);
+            Check("In the match the resource bar and the notifications show again", game.Hud.BarShown && game.Hud.AlertsShown, $"{game.Hud.BarShown}, {game.Hud.AlertsShown}");
             yield return OpenView("after the settings screen");
             string worn = string.Join(", ", game.Colonies.SelectMany(colony => colony.Buildings)
                 .Where(building => building.IsFinished && building.Health < building.MaxHealth - 0.5f)

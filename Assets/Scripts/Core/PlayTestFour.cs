@@ -45,6 +45,7 @@ namespace MarsGame
         {
             Check("Settings show four seats", game.Hud.Setup != null && game.Hud.Setup.Open && game.Hud.Has("seat-kind-3") && game.Hud.Has("seat-team-0"),
                 game.Hud.Setup != null);
+            yield return SetupSizes("Four players", false, true, false, 1);
             Check("Three or four players: the large map", MapData.Large && MapData.FourCorners, $"{MapData.Large}, {MapData.FourCorners}");
             yield return Seconds(1f);
             game.Hud.Setup.Reveal("seat-3");

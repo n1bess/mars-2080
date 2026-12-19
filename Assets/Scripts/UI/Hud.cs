@@ -70,6 +70,12 @@ namespace MarsGame
 
         public SetupScreen Setup { get; private set; }
 
+        /// <summary>Tests: whether the notifications on the left show.</summary>
+        public bool AlertsShown => alerts.Shown;
+
+        /// <summary>Tests: whether the resource bar at the top shows.</summary>
+        public bool BarShown => bar.Shown;
+
         public void ShowSetup() => Setup = new SetupScreen(root, game);
 
         public TitleScreen Title { get; private set; }
@@ -327,6 +333,10 @@ namespace MarsGame
             Setup?.Tick();
             ShowLanNotice();
             bar.Tick();
+            // Nothing of the match distracts while it is being set up
+            bool settingUp = Setup != null && Setup.Open;
+            alerts.Hide(settingUp);
+            bar.Hide(settingUp);
             alerts.Tick();
             Chat.Tick();
             minimap.Tick();

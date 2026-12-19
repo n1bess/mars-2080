@@ -41,6 +41,7 @@ namespace MarsGame
         {
             Check("Settings show eight seats", game.Hud.Setup != null && game.Hud.Setup.Open && game.Hud.Has("seat-kind-7") && game.Hud.Has("seat-team-7"),
                 game.Hud.Setup != null);
+            yield return SetupSizes("Eight players", false, false, true, 2);
             Check("Five to eight players: the huge map", MapData.Huge && MapData.Ring && MapData.PlaySize == MapData.HugeSize, $"{MapData.PlaySize}, {MapData.Sides}");
             Check("The score decides after 120 minutes", Match.ScoreSeconds == 7200f && MatchSettings.Rule(VictoryPath.Score).Contains("120"), MatchSettings.Rule(VictoryPath.Score));
             yield return Seconds(1f);

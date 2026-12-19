@@ -33,7 +33,7 @@ namespace MarsGame
             Ui.AddButton(head, "diplomacy-close", "×", "research-close", () => Show(false));
             if (game.Colonies.Count <= 2)
             {
-                Ui.AddLabel(window, "Alliances need three or four players. Open more seats in the settings before the match", "diplomacy-note");
+                Ui.AddLabel(window, "Alliances need three to eight players. Open more seats in the settings before the match", "diplomacy-note");
             }
             foreach (Colony colony in game.Colonies)
             {

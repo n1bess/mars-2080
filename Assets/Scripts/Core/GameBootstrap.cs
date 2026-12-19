@@ -321,8 +321,8 @@ namespace MarsGame
                 }
                 if (connected || attempt == MaxMapAttempts - 1)
                 {
-                    // Deposits nobody can walk to move to the nearest reachable place; the ground is laid again for them
-                    if (DepositReach.Repair(map, ownExit) > 0)
+                    // Deposits and steam vents nobody can walk to move to the nearest reachable place; the ground is laid again for them
+                    if (DepositReach.Repair(map, ownExit) + DepositReach.RepairVents(map, ownExit) > 0)
                     {
                         DestroyImmediate(world);
                         BuildWorld(map);

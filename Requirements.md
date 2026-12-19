@@ -364,3 +364,14 @@ From the list of improvements after RC4. Snapshots filtered by sight were propos
 | LAN sending | Each connection sends on a thread of its own, so a slow or stuck guest never holds up the host's game. While a state still waits to go out, that guest skips the next and then gets the whole state; a connection with more than 8 MB waiting counts as lost ✅ |
 | LAN state | The host sends each guest the whole state once, then five times a second only what changed, in compact numbers (positions to about 2 cm). Every message carries a checksum of the whole state; a guest whose copy differs asks for the whole state at once ✅ |
 | Version | 0.9.0 RC5 ✅ |
+
+## Release 1.0.0 (decision 19.12.2026)
+
+| Topic | Decision |
+|---|---|
+| Version | RC5 has been tested and becomes the first final release, 1.0.0, with the changes below ✅ |
+| Linux | Stays experimental: built from the same code and tested in WSL 2, but not yet on a Linux computer with its own graphics driver ✅ |
+| Settings screen | While a new match is set up, the resource bar at the top and the notifications on the left are hidden, so nothing distracts. The settings panel is wider (900 instead of 760 px) ✅ |
+| Map sizes | Three buttons: Small, Large, Huge. Only the sizes the number of players allows can be chosen, the others are greyed out: two players small or large, three or four players large, five to eight players huge ✅ |
+| Steam vents | Checked on 20 maps of each kind before the release: every map has vents, as many for every player; a Geothermal Plant fits on every vent and the colonists can walk there. The check found a few vents on ground too steep for the plant (huge map) and a few nobody could walk to: the ground under a steep vent is now levelled, and an unreachable vent moves to the nearest flat, reachable place, like a deposit ✅ |
+| Start page | The line at the bottom reads "Against up to seven AIs or LAN players · Windows and Linux" (it still said three players); the Diplomacy window's note says three to eight players ✅ |

@@ -663,7 +663,7 @@
 }
 
 .setup {
-    width: 760px;
+    width: 900px;
     max-height: 96%;
     padding: 22px 40px 22px 40px;
     background-color: rgba(34, 20, 15, 0.97);
@@ -704,6 +704,14 @@
     color: rgb(255, 244, 232);
     background-color: rgb(150, 70, 32);
     border-color: rgb(238, 140, 72);
+}
+
+/* A map size the number of players does not allow */
+.setup-choice:disabled {
+    color: rgb(120, 104, 94);
+    background-color: rgb(42, 28, 22);
+    border-color: rgb(42, 28, 22);
+    opacity: 1;
 }
 
 .setup-note {

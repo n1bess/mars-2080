@@ -95,6 +95,7 @@ namespace MarsGame
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-expansion") >= 0) yield return Expansion();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-weather") >= 0) yield return WeatherTest();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-final") >= 0) yield return FinalTest();
+            else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vents") >= 0) yield return VentCheck();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-combat") >= 0) yield return showcase ? CombatShowcase() : Combat();
             else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-balance") >= 0) yield return Balance();
             else if (duel != null) yield return Duel();

@@ -53,7 +53,7 @@ namespace MarsGame
             Ui.AddButton(buttons, "title-guide", "Field Guide", "title-button", ShowGuide);
             Ui.AddButton(buttons, "title-settings", "Settings", "title-button", () => game.Hud.ShowSettings(OpenPanel(), ClosePanel));
             Ui.AddButton(buttons, "title-quit", "Quit", "title-button", GameBootstrap.Quit);
-            Ui.AddLabel(side, "Against AIs or up to three players in the LAN · Windows", "title-foot");
+            Ui.AddLabel(side, "Against up to seven AIs or LAN players · Windows and Linux", "title-foot");
             // Small, at the very bottom: which version and build this is, to compare before a LAN game
             Ui.AddLabel(side, BuildInfo.Label, "title-version").name = "title-version";
 

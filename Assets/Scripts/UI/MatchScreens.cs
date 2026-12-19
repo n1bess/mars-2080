@@ -86,12 +86,13 @@ namespace MarsGame
 
             Ui.AddLabel(box, "Map size and resources", "setup-heading");
             row = Ui.Add(box, "setup-row");
-            foreach (bool large in new[] { false, true })
+            // Small and large for two players, large for three or four, huge for five to eight: the others are greyed out
+            sizeButtons.Add(Ui.AddButton(row, "size-Small", "Small map", "setup-choice", () => game.ResizeMap(false)));
+            sizeButtons.Add(Ui.AddButton(row, "size-Large", "Large map", "setup-choice", () =>
             {
-                bool choice = large;
-                sizeButtons.Add(Ui.AddButton(row, large ? "size-Large" : "size-Small", large ? "Large map" : "Small map", "setup-choice",
-                    () => game.ResizeMap(choice)));
-            }
+                if (!MatchSettings.FourCorners) game.ResizeMap(true);
+            }));
+            sizeButtons.Add(Ui.AddButton(row, "size-Huge", "Huge map", "setup-choice", () => { }));
             Ui.Add(row, "setup-gap");
             foreach (bool plenty in new[] { false, true })
             {
@@ -355,10 +356,14 @@ namespace MarsGame
 
         public void Refresh()
         {
-            bool large = MatchSettings.LargeMap || MatchSettings.FourCorners;
-            for (int i = 0; i < sizeButtons.Count; i++) sizeButtons[i].EnableInClassList("setup-choice-on", large == (i == 1));
+            int size = MatchSettings.Huge ? 2 : MatchSettings.LargeMap || MatchSettings.FourCorners ? 1 : 0;
+            for (int i = 0; i < sizeButtons.Count; i++) sizeButtons[i].EnableInClassList("setup-choice-on", size == i);
             sizeButtons[0].SetEnabled(!MatchSettings.FourCorners);
-            sizeButtons[1].text = MatchSettings.Huge ? "Huge map" : "Large map";
+            sizeButtons[1].SetEnabled(!MatchSettings.Huge);
+            sizeButtons[2].SetEnabled(MatchSettings.Huge);
+            sizeButtons[0].tooltip = MatchSettings.FourCorners ? "Only for two players" : "";
+            sizeButtons[1].tooltip = MatchSettings.Huge ? "Only for two to four players" : "";
+            sizeButtons[2].tooltip = MatchSettings.Huge ? "" : "Only for five to eight players";
             sizeNote.text = MatchSettings.Huge
                 ? "Five to eight players: the huge map, 120 minutes. Plenty: twice the fields in the valley, for fast expansion"
                 : MatchSettings.FourCorners
