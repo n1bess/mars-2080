@@ -250,6 +250,8 @@ namespace MarsGame
             game.Hud.Chat.SendForTest("ghost info", true);
             yield return Until(() => heard.Exists(line => line.Text == "ghost info"), 20f);
             Check("The line of a player who is out comes back to them", heard.Exists(line => line.Text == "ghost info"), "");
+            Check("Green's copy of the world matches the host's all along", LanMatch.Current.StateMismatches == 0 && LanMatch.Current.ChangeSets > 20,
+                $"{LanMatch.Current.StateMismatches} mismatches, {LanMatch.Current.WholeStates} whole, {LanMatch.Current.ChangeSets} changes");
             Shot("lan4_green_out");
 
             // The host leaves at the end of its test: the match ends here, too

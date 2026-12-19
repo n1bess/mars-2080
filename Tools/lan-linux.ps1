@@ -3,7 +3,9 @@
 #   %UserProfile%\.wslconfig:  [wsl2]  networkingMode=mirrored
 #   .\Tools\lan-linux.ps1              Windows hosts, Linux joins
 #   .\Tools\lan-linux.ps1 -LinuxHost   Linux hosts, Windows joins
-param([switch]$LinuxHost, [switch]$NoBuild, [string]$Distribution = 'Ubuntu')
+#   -Gpu         the Linux game draws on the graphics card through WSLg's Direct3D 12 driver instead of the CPU (llvmpipe)
+#                (about 60 fps instead of about 1 fps for a host)
+param([switch]$LinuxHost, [switch]$NoBuild, [switch]$Gpu, [string]$Distribution = 'Ubuntu')
 . "$PSScriptRoot\common.ps1"
 if (-not $NoBuild -and (Invoke-Unity 'BuildDevelopmentBoth') -ne 0) { 'Build failed, no test'; exit 1 }
 
@@ -21,8 +23,11 @@ function Start-LinuxGame([string]$Name, [string]$Kind) {
     New-Item -ItemType Directory -Force $dir | Out-Null
     $wslDir = ConvertTo-WslPath $dir
     # WSLg offers OpenGL through Mesa; its Vulkan support is not reliable enough for a test
-    $arguments = @('-d', $Distribution, '--', "`"$linuxExe`"", '-force-glcore', '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720',
-        '-logFile', "`"$wslDir/player.log`"", '-lantest', $Kind, "`"$wslDir`"")
+    $arguments = @('-d', $Distribution, '--')
+    if ($Gpu) { $arguments += @('env', 'GALLIUM_DRIVER=d3d12') }
+    $arguments += @("`"$linuxExe`"")
+    $arguments += @('-force-glcore', '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720')
+    $arguments += @('-logFile', "`"$wslDir/player.log`"", '-lantest', $Kind, "`"$wslDir`"")
     return Start-Process -FilePath 'wsl.exe' -ArgumentList $arguments -PassThru -WindowStyle Hidden
 }
 
@@ -36,6 +41,8 @@ Wait-TestGame $guestName $guestProcess 540
 Wait-TestGame $hostName $hostProcess 120
 # A Linux game that outlived its time limit is stopped inside WSL, too
 & wsl.exe -d $Distribution -- pkill -f 'Mars 2080.x86_64' 2>$null
+# With mirrored networking WSL holds the game's port a little longer: the next test waits until it is free
+for ($i = 0; $i -lt 60 -and (netstat -ano | Select-String ':47820 '); $i++) { Start-Sleep -Seconds 1 }
 # The result is what both reports say, not whether pkill still found a game
 $failed = @($hostName, $guestName | Where-Object { -not (Select-String -Path (Join-Path $Results "$_\report.txt") -Pattern '^RESULT: all passed' -Quiet -ErrorAction SilentlyContinue) })
 if ($failed) { "Failed: $($failed -join ', ')"; exit 1 }

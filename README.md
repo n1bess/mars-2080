@@ -67,7 +67,8 @@ Settings and saved games are kept in `~/.config/unity3d/MarsGame/Mars 2080`. To 
 
 **System requirements:** a 64-bit x86 Linux desktop such as Ubuntu 22.04 or later, with graphics drivers for
 Vulkan or OpenGL 4.5. The Linux version is built from the same code as the Windows version. It has been tested
-on Ubuntu 26.04 in WSL 2 with OpenGL, including LAN matches against the Windows version in both directions, but not
+on Ubuntu 26.04 in WSL 2 with OpenGL, including LAN matches against the Windows version in both directions, on the
+graphics card through WSLg's Direct3D 12 driver (60 fps, like the Windows version) and in software rendering, but not
 yet on a Linux computer with its own graphics driver. Please report what you find.
 
 ### LAN games
@@ -85,7 +86,8 @@ to announce games on the local network. LAN traffic is not encrypted, so play on
 
 Up to eight players fit in one game; from five players on the match is played on the huge map. The host's
 computer runs every colony and every AI, while the other computers only display the match, so for big games
-the fastest computer should host.
+the fastest computer should host. The host sends each player only what changed, and a slow connection never
+holds up the others: that player skips a step and catches up with the whole state.
 
 ### Controls
 
@@ -149,7 +151,7 @@ keyboard input, check the results and take screenshots. The release version cont
 .\Tools\lan.ps1 -Four                 # four seats: host, two guests and an AI
 .\Tools\lan.ps1 -Eight                # eight seats on the huge map: host and seven guests (needs a strong computer)
 .\Tools\fuzz.ps1                      # malformed network traffic against a running LAN host (run with lan.ps1)
-.\Tools\lan-linux.ps1                 # Windows host, Linux guest in WSL 2 (-LinuxHost: the other way round)
+.\Tools\lan-linux.ps1                 # Windows host, Linux guest in WSL 2 (-LinuxHost: the other way round; -Gpu: draw on the graphics card)
 .\Tools\balance.ps1                   # unit fights and nine AI-against-AI matches (~1 h)
 ```
 

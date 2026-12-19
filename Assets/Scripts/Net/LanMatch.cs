@@ -873,6 +873,9 @@ namespace MarsGame
                 case NetMessage.Mark when game.Match.State == MatchState.Running:
                     HostHearsMark(reader, peer);
                     break;
+                case NetMessage.Resync when peer.Ready:
+                    OnResyncAsked(peer);
+                    break;
             }
         }
 
@@ -890,7 +893,10 @@ namespace MarsGame
                     game.LeaveLan("The host has left the match");
                     break;
                 case NetMessage.Snapshot:
-                    ApplySnapshot(reader);
+                    ApplySnapshot(reader, true);
+                    break;
+                case NetMessage.Delta:
+                    ApplySnapshot(reader, false);
                     break;
                 case NetMessage.Chat:
                     GuestHearsChat(reader);
@@ -929,232 +935,8 @@ namespace MarsGame
             else session.Send(NetMessage.Pause, writer => { writer.Write(paused); writer.Write(seat); });
         }
 
-        // ---- The state of the world ----
-
-        void SendSnapshot()
-        {
-            List<NetPeer> ready = ReadyPeers();
-            if (ready.Count == 0) return;
-            SnapshotsSent++;
-            session.SendTo(ready, NetMessage.Snapshot, writer =>
-            {
-                writer.Write(game.Match.Clock);
-                writer.Write(DayCycle.Time);
-                writer.Write(WaitingForGuest || game.Paused ? 0f : Time.timeScale);
-                writer.Write(lossNotice ?? waitNotice ?? "");
-                writer.Write(game.Colonies.Count);
-                foreach (Colony colony in game.Colonies)
-                {
-                    writer.Write(colony.Defeated);
-                    for (int i = 0; i < Cost.Kinds; i++) writer.Write(colony.Stock((ResourceKind)i));
-                    colony.Research.Export(out int[] finished, out float[] shares, out int[] waiting);
-                    WriteInts(writer, finished);
-                    writer.Write(shares.Length);
-                    foreach (float share in shares) writer.Write(share);
-                    WriteInts(writer, waiting);
-                }
-                Diplomacy.Write(writer);
-
-                IReadOnlyList<ResourceNode> nodes = game.Buildings.Nodes;
-                writer.Write(nodes.Count);
-                foreach (ResourceNode node in nodes) writer.Write(node != null ? node.Amount : 0);
-
-                var units = new List<Unit>();
-                foreach (Unit unit in game.Units.Units) if (unit != null && unit.Alive) units.Add(unit);
-                writer.Write(units.Count);
-                foreach (Unit unit in units)
-                {
-                    writer.Write(unit.NetId);
-                    writer.Write((byte)unit.Type.Kind);
-                    writer.Write((byte)unit.Owner.Team);
-                    Vector3 position = unit.Position;
-                    writer.Write(position.x); writer.Write(position.z);
-                    writer.Write(unit.transform.eulerAngles.y);
-                    writer.Write(unit.RawHealth);
-                    writer.Write(unit.IsMoving);
-                    Vector3 destination = unit.Destination;
-                    writer.Write(destination.x); writer.Write(destination.z);
-                    writer.Write(unit.OrderedSpeed);
-                    writer.Write(IdOf(unit.Inside));
-                    writer.Write(unit.Worker != null ? unit.Worker.Load : 0);
-                    writer.Write((byte)(unit.Worker != null ? unit.Worker.LoadKind : 0));
-                    writer.Write((byte)(unit.Fighter != null ? unit.Fighter.Stance : 0));
-                    writer.Write((byte)unit.Shape);
-                }
-
-                var buildings = new List<Building>();
-                foreach (Building building in game.Buildings.All) if (building != null && building.Alive) buildings.Add(building);
-                writer.Write(buildings.Count);
-                foreach (Building building in buildings)
-                {
-                    writer.Write(building.NetId);
-                    writer.Write((byte)building.Type.Kind);
-                    writer.Write((byte)building.Colony.Team);
-                    Vector3 position = building.Position;
-                    writer.Write(position.x); writer.Write(position.z);
-                    writer.Write(building.transform.eulerAngles.y);
-                    writer.Write(building.Progress);
-                    writer.Write(building.Health);
-                    writer.Write(building.Demolishing);
-                    writer.Write((byte)building.Queue.Count);
-                    foreach (UnitKind kind in building.Queue) writer.Write((byte)kind);
-                    writer.Write(building.TrainingProgress);
-                }
-            });
-            LargestSnapshot = Mathf.Max(LargestSnapshot, NetSession.LastPacked);
-        }
-
-        static int IdOf(ITarget target) => target is Unit unit ? unit.NetId : target is Building building ? building.NetId : -1;
-
-        static void WriteInts(BinaryWriter writer, int[] values)
-        {
-            writer.Write(values.Length);
-            foreach (int value in values) writer.Write(value);
-        }
-
-        static int[] ReadInts(BinaryReader reader)
-        {
-            var values = new int[NetSession.ReadCount(reader, 4)];
-            for (int i = 0; i < values.Length; i++) values[i] = reader.ReadInt32();
-            return values;
-        }
+        // ---- The state of the world: LanMatch.Snapshot.cs ----
 
         Colony TeamColony(int team) => team >= 0 && team < game.Colonies.Count ? game.Colonies[team] : game.Enemy;
-
-        void ApplySnapshot(BinaryReader reader)
-        {
-            NetSession.Applying = true;
-            try { Apply(reader); }
-            finally { NetSession.Applying = false; }
-            SnapshotsApplied++;
-            if (lossNotice != null && lossNotice.StartsWith("Connect")) lossNotice = null;
-        }
-
-        void Apply(BinaryReader reader)
-        {
-            float clock = reader.ReadSingle();
-            float daytime = reader.ReadSingle();
-            float speed = reader.ReadSingle();
-            string notice = reader.ReadString();
-            hostNotice = notice.Length > 0 ? notice : null;
-            game.Match.SetClock(clock);
-            DayCycle.SetForTest(daytime);
-            if (!game.Paused) Time.timeScale = speed;
-
-            int colonies = reader.ReadInt32();
-            for (int team = 0; team < colonies; team++)
-            {
-                Colony colony = TeamColony(team);
-                colony.Defeated = reader.ReadBoolean();
-                colony.NetStock(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
-                int[] finished = ReadInts(reader);
-                var shares = new float[NetSession.ReadCount(reader, 4)];
-                for (int i = 0; i < shares.Length; i++) shares[i] = reader.ReadSingle();
-                int[] waiting = ReadInts(reader);
-                colony.Research.Import(finished, shares, waiting);
-            }
-            Diplomacy.Read(reader);
-
-            int nodeCount = reader.ReadInt32();
-            IReadOnlyList<ResourceNode> nodes = game.Buildings.Nodes;
-            for (int i = 0; i < nodeCount; i++)
-            {
-                int amount = reader.ReadInt32();
-                if (i < nodes.Count && nodes[i] != null) nodes[i].NetAmount(amount);
-            }
-
-            // Units: follow, make the new ones, let the missing ones go
-            var seenUnits = new HashSet<int>();
-            var inside = new List<(Unit unit, int carrier, Vector3 at)>();
-            int unitCount = reader.ReadInt32();
-            for (int i = 0; i < unitCount; i++)
-            {
-                int id = reader.ReadInt32();
-                var kind = (UnitKind)reader.ReadByte();
-                int team = reader.ReadByte();
-                var position = new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle());
-                float yaw = reader.ReadSingle();
-                float health = reader.ReadSingle();
-                bool moving = reader.ReadBoolean();
-                var destination = new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle());
-                float speed2 = reader.ReadSingle();
-                int carrier = reader.ReadInt32();
-                int load = reader.ReadInt32();
-                var loadKind = (ResourceKind)reader.ReadByte();
-                var stance = (Stance)reader.ReadByte();
-                var shape = (FormationShape)reader.ReadByte();
-
-                seenUnits.Add(id);
-                Unit unit = NetIds.Unit(id);
-                if (unit == null)
-                {
-                    NetIds.Forced = id;
-                    unit = game.Units.Spawn(kind, game.Map.OnGround(position), yaw, TeamColony(team));
-                }
-                if (unit == null || !unit.Alive) continue;
-                destination = game.Map.OnGround(destination);
-                unit.NetFollow(game.Map.OnGround(position), health, moving, destination, speed2);
-                unit.Worker?.NetLoad(load, loadKind);
-                if (unit.Fighter != null && !unit.Owner.IsPlayer) unit.Fighter.Stance = stance;
-                unit.Shape = shape;
-                inside.Add((unit, carrier, game.Map.OnGround(position)));
-                lastUnitHealth[id] = health / Mathf.Max(1f, unit.MaxHealth);
-            }
-
-            var seenBuildings = new HashSet<int>();
-            int buildingCount = reader.ReadInt32();
-            var queue = new List<UnitKind>();
-            for (int i = 0; i < buildingCount; i++)
-            {
-                int id = reader.ReadInt32();
-                BuildingType type = BuildingType.Get((BuildingKind)reader.ReadByte());
-                int team = reader.ReadByte();
-                var position = new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle());
-                float yaw = reader.ReadSingle();
-                float progress = reader.ReadSingle();
-                float health = reader.ReadSingle();
-                bool demolishing = reader.ReadBoolean();
-                queue.Clear();
-                int queued = reader.ReadByte();
-                for (int q = 0; q < queued; q++) queue.Add((UnitKind)reader.ReadByte());
-                float training = reader.ReadSingle();
-
-                seenBuildings.Add(id);
-                Building building = NetIds.Building(id);
-                if (building == null)
-                {
-                    NetIds.Forced = id;
-                    building = game.Buildings.Create(type, game.Map.OnGround(position), yaw, progress >= 1f, TeamColony(team));
-                }
-                if (building == null) continue;
-                building.NetFollow(progress, health, demolishing, queue, training);
-                lastBuildingHealth[id] = health / Mathf.Max(1f, building.MaxHealth);
-            }
-
-            // People inside a rover or shelter
-            foreach ((Unit unit, int carrierId, Vector3 at) in inside)
-            {
-                ITarget carrier = (ITarget)NetIds.Unit(carrierId) ?? NetIds.Building(carrierId);
-                if (carrier != null && unit.Inside == null) unit.Enter(carrier);
-                else if (carrier == null && unit.Inside != null) unit.Leave(at);
-            }
-
-            foreach (Unit unit in new List<Unit>(game.Units.Units))
-            {
-                if (unit == null || !unit.Alive || seenUnits.Contains(unit.NetId)) continue;
-                // Healthy units that vanish were packed up or retired; the others fell, and so does all of a colony that is out
-                bool quietly = (!lastUnitHealth.TryGetValue(unit.NetId, out float share) || share > 0.5f) && !unit.Owner.Defeated;
-                unit.NetDie(quietly);
-                // A quiet end leaves no death behind to take the unit off the list: without this the list kept destroyed units
-                if (quietly) game.Units.Forget(unit);
-            }
-            foreach (Building building in new List<Building>(game.Buildings.All))
-            {
-                if (building == null || !building.Alive || seenBuildings.Contains(building.NetId)) continue;
-                bool quietly = (!lastBuildingHealth.TryGetValue(building.NetId, out float share) || share > 0.35f) && !building.Colony.Defeated;
-                if (quietly) game.Buildings.Remove(building, 0f);
-                else building.Hit(building.Health + building.MaxHealth, null, building.Position);
-            }
-        }
     }
 }

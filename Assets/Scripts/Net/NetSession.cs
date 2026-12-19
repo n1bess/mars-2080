@@ -30,6 +30,8 @@ namespace MarsGame
         GetReady = 13,  // guest → host: ready to start, or not any more (stage 10)
         Chat = 14,      // both ways: a chat line; the host cleans it and passes it on (stage 11)
         Mark = 15,      // both ways: a map ping for the allies (stage 11)
+        Delta = 16,     // host → guest: what changed in the world since the last state (stage 11)
+        Resync = 17,    // guest → host: its copy of the world went wrong, the whole state please (stage 11)
     }
 
     /// <summary>One connection: on the host one per guest, on a guest the one to the host.</summary>
@@ -47,8 +49,41 @@ namespace MarsGame
         /// <summary>Host: the guest has loaded the map of the running match.</summary>
         public bool Ready;
 
-        internal readonly object SendLock = new object();
         internal bool LostReported;
+
+        // Sending happens on a thread of its own (stage 11), so a slow guest never holds up the game.
+        // While a state of the world still waits to go out, the host sends no newer one: the guest skips one
+        // and then gets the whole state, instead of falling further and further behind.
+        internal sealed class Outgoing
+        {
+            public byte[] Data;
+            public int Length;
+        }
+
+        internal readonly Queue<Outgoing> Outbox = new Queue<Outgoing>();
+        internal readonly AutoResetEvent Wake = new AutoResetEvent(false);
+        internal Outgoing WaitingSnapshot;
+        internal long QueuedBytes;
+        internal volatile bool Writing;
+
+        /// <summary>States of the world skipped because the last one had not gone out: this connection is slower than the game.</summary>
+        public int SkippedSnapshots { get; internal set; }
+
+        /// <summary>The host's tick of the last state sent here; -1 when the next must be the whole state.</summary>
+        internal int SnapshotTick = -1;
+
+        internal bool SnapshotWaiting
+        {
+            get { lock (Outbox) return WaitingSnapshot != null; }
+        }
+
+        /// <summary>Tests: seconds the sending thread waits before each message, like a slow network.</summary>
+        public volatile float SlowForTest;
+
+        internal bool Idle
+        {
+            get { lock (Outbox) return Outbox.Count == 0 && !Writing; }
+        }
 
         /// <summary>When the connection came in; the host drops connections that never take a seat.</summary>
         internal float Opened = -1f;
@@ -245,6 +280,8 @@ namespace MarsGame
 
         public void Drop(NetPeer peer)
         {
+            // A last word such as a refusal goes out first
+            Flush(new[] { peer }, 300);
             lock (peers) peers.Remove(peer);
             try { peer.Client?.Close(); } catch (Exception) { }
         }
@@ -256,6 +293,7 @@ namespace MarsGame
             NetSession session = Current;
             Current = null;
             session.Send(NetMessage.Bye, null);
+            session.Flush(session.Peers, 500);
             session.Shutdown();
             Destroy(session.gameObject);
             guestTeam = 1;
@@ -341,6 +379,14 @@ namespace MarsGame
         /// <summary>Size in bytes of the last message packed, for the snapshot measurement in the LAN tests.</summary>
         public static int LastPacked { get; private set; }
 
+        /// <summary>A message packed once, to hand to several connections with <see cref="SendPacked"/>.</summary>
+        public static byte[] Packed(NetMessage kind, Action<BinaryWriter> write) => Pack(kind, write);
+
+        public void SendPacked(NetPeer peer, byte[] data)
+        {
+            if (peer != null) Write(peer, data);
+        }
+
         static byte[] Pack(NetMessage kind, Action<BinaryWriter> write)
         {
             using var buffer = new MemoryStream();
@@ -356,16 +402,82 @@ namespace MarsGame
             return data;
         }
 
+        /// <summary>More waiting for one connection than this, and it counts as lost: it has stopped taking anything.</summary>
+        const long MaxQueued = 8L * 1024 * 1024;
+
+        /// <summary>Hands a message to the connection's sending thread; the game never waits for the network.</summary>
         void Write(NetPeer peer, byte[] data)
         {
             if (peer.Stream == null || peer.Lost) return;
-            try
+            bool snapshot = data.Length > 4 && (data[4] == (byte)NetMessage.Snapshot || data[4] == (byte)NetMessage.Delta);
+            bool overflow = false;
+            lock (peer.Outbox)
             {
-                lock (peer.SendLock) peer.Stream.Write(data, 0, data.Length);
+                if (peer.QueuedBytes + data.Length > MaxQueued) overflow = true;
+                else
+                {
+                    var message = new NetPeer.Outgoing { Data = data, Length = data.Length };
+                    peer.Outbox.Enqueue(message);
+                    peer.QueuedBytes += data.Length;
+                    if (snapshot) peer.WaitingSnapshot = message;
+                }
             }
-            catch (Exception)
+            if (overflow)
             {
                 MarkLost(peer);
+                try { peer.Client?.Close(); } catch (Exception) { }
+                return;
+            }
+            peer.Wake.Set();
+        }
+
+        void SendLoop(NetPeer peer)
+        {
+            NetworkStream target = peer.Stream;
+            try
+            {
+                while (!closing && !peer.Lost)
+                {
+                    byte[] data = null;
+                    bool any;
+                    lock (peer.Outbox)
+                    {
+                        any = peer.Outbox.Count > 0;
+                        if (any)
+                        {
+                            NetPeer.Outgoing next = peer.Outbox.Dequeue();
+                            data = next.Data;
+                            peer.QueuedBytes -= next.Length;
+                            peer.Writing = true;
+                        }
+                    }
+                    if (!any)
+                    {
+                        peer.Wake.WaitOne(250);
+                        continue;
+                    }
+                    if (peer.SlowForTest > 0f) Thread.Sleep((int)(peer.SlowForTest * 1000f));
+                    target.Write(data, 0, data.Length);
+                    lock (peer.Outbox)
+                    {
+                        // Out at last: the host may send the next state
+                        if (peer.WaitingSnapshot != null && peer.WaitingSnapshot.Data == data) peer.WaitingSnapshot = null;
+                        peer.Writing = false;
+                    }
+                }
+            }
+            catch (Exception) { }
+            peer.Writing = false;
+            MarkLost(peer);
+        }
+
+        /// <summary>Waits a moment for the connections to send what is waiting, before they close.</summary>
+        void Flush(IEnumerable<NetPeer> targets, int milliseconds)
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(milliseconds);
+            foreach (NetPeer peer in targets)
+            {
+                while (!peer.Lost && !peer.Idle && DateTime.UtcNow < until) Thread.Sleep(5);
             }
         }
 
@@ -463,6 +575,7 @@ namespace MarsGame
             lock (peers) peers.Add(peer);
             var thread = new Thread(() => ReadLoop(peer)) { IsBackground = true, Name = "LAN read" };
             thread.Start();
+            new Thread(() => SendLoop(peer)) { IsBackground = true, Name = "LAN send" }.Start();
             return peer;
         }
 
@@ -521,6 +634,7 @@ namespace MarsGame
         void OnApplicationQuit()
         {
             Send(NetMessage.Bye, null);
+            Flush(Peers, 500);
             Shutdown();
         }
     }

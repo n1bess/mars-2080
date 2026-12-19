@@ -172,6 +172,7 @@ namespace MarsGame
             yield return new WaitForSecondsRealtime(5f);
             game.SetPaused(false);
             Check("The match runs again after the pause", Time.timeScale > 0f, "");
+            yield return SlowGuest();
             yield return HostTalks();
 
             // The guest drops and comes back
@@ -187,7 +188,10 @@ namespace MarsGame
             Check("The AI takes over the guest's colony", LanMatch.Current.AiTookOver && game.Ai != null, LanMatch.Current.Notice);
             yield return new WaitForSecondsRealtime(8f);
             Check("The match runs on with the AI", game.Match.State == MatchState.Running && Time.timeScale > 0f, $"{Time.timeScale}");
-            Log($"Snapshots sent: {LanMatch.Current.SnapshotsSent}");
+            Log($"Snapshots sent: {LanMatch.Current.SnapshotsSent}: {LanMatch.Current.WholeStates} whole, {LanMatch.Current.ChangeSets} changes, {LanMatch.Current.SnapshotBytes / 1024} KB");
+            Check("Mostly changes go out, the whole state only when needed", LanMatch.Current.ChangeSets > LanMatch.Current.WholeStates * 2,
+                $"{LanMatch.Current.WholeStates} whole, {LanMatch.Current.ChangeSets} changes");
+            Check("The guest asked for the whole state once its copy went wrong", LanMatch.Current.ResyncsAsked >= 1, $"{LanMatch.Current.ResyncsAsked}");
             Shot("lan_host");
 
             // Giving up ends a match of two at once (stage 11)
@@ -198,6 +202,48 @@ namespace MarsGame
             Check("Each side reads the surrender from its own side", game.Match.ReasonFor(game.Colony) == "You surrendered" && game.Match.ReasonFor(other) == "The enemy surrendered",
                 $"{game.Match.ReasonFor(game.Colony)} / {game.Match.ReasonFor(other)}");
             yield return new WaitForSecondsRealtime(2f);
+        }
+
+        /// <summary>
+        /// Stage 11: a guest on a slow line. Sending runs on a thread of its own, so the host's frames do not wait for it,
+        /// and newer snapshots replace the ones still waiting.
+        /// </summary>
+        IEnumerator SlowGuest()
+        {
+            NetPeer guest = LanLobby.PeerAt(1);
+            // First the host's own pace: a computer without a graphics card draws slowly anyway
+            float normal = 0f, until = Time.unscaledTime + 3f;
+            int frames = 0;
+            yield return null;
+            while (Time.unscaledTime < until)
+            {
+                frames++;
+                normal = Mathf.Max(normal, Time.unscaledDeltaTime);
+                yield return null;
+            }
+            Log($"Host pace: {frames / 3f:0.0} fps, longest frame {normal * 1000f:0} ms, {SystemInfo.graphicsDeviceName}");
+            int skipped = guest.SkippedSnapshots, sent = LanMatch.Current.SnapshotsSent;
+            guest.SlowForTest = 0.8f;
+            float longest = 0f;
+            until = Time.unscaledTime + 6f;
+            yield return null;
+            while (Time.unscaledTime < until)
+            {
+                longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                yield return null;
+            }
+            guest.SlowForTest = 0f;
+            Check("A slow guest does not hold up the host", longest < Mathf.Max(0.25f, normal * 1.5f),
+                $"longest frame {longest * 1000f:0} ms while each message to the guest took 0.8 s; {normal * 1000f:0} ms before");
+            Check("A slow guest skips states instead of falling behind", guest.SkippedSnapshots > skipped,
+                $"{guest.SkippedSnapshots - skipped} skipped of {LanMatch.Current.SnapshotsSent - sent}");
+            yield return new WaitForSecondsRealtime(3f);
+            Check("The slow guest stays connected", guest.Connected, "");
+            int changes = LanMatch.Current.ChangeSets;
+            sent = LanMatch.Current.SnapshotsSent;
+            yield return Until(() => LanMatch.Current.SnapshotsSent >= sent + 10, 30f);
+            int got = LanMatch.Current.ChangeSets - changes, all = LanMatch.Current.SnapshotsSent - sent;
+            Check("Back at speed the guest gets changes again", got >= all - 2 && got > 0, $"{got} changes of {all} states");
         }
 
         /// <summary>Stage 11, host of two: the guest's lines arrive cleaned, its lines and pings for allies do not, floods are cut.</summary>
@@ -280,6 +326,8 @@ namespace MarsGame
             Check("The pause ends for both", !game.Paused, "");
             yield return new WaitForSecondsRealtime(3f);
             yield return GuestTalks();
+            // After the host's test of a slow line, which sends only whole states
+            yield return GuestState();
 
             // Pulled cable: the guest reconnects, loads the match anew and catches up
             int ownUnits = CountAll(game.Colony);
@@ -297,6 +345,26 @@ namespace MarsGame
             Check("The host's units are back", game != null && CountAll(game.Enemy) >= hostUnits, $"{hostUnits} → {(game != null ? CountAll(game.Enemy) : -1)}");
             Check("The clock caught up", game != null && game.Match.Clock >= clockBefore - 0.5f, $"{clockBefore:0} → {game?.Match.Clock:0} s");
             Shot("lan_guest_back");
+        }
+
+        /// <summary>
+        /// Stage 11: the host sends what changed. The guest's copy keeps the host's checksum all along; spoilt on purpose,
+        /// it notices at once, asks for the whole state and is right again.
+        /// </summary>
+        IEnumerator GuestState()
+        {
+            LanMatch lan = LanMatch.Current;
+            Check("The guest gets mostly changes", lan.ChangeSets > lan.WholeStates * 2, $"{lan.WholeStates} whole, {lan.ChangeSets} changes");
+            Check("The guest's copy matches the host's checksum all along", lan.StateMismatches == 0, $"{lan.StateMismatches} mismatches");
+            Check("The guest's world matches the host's", game.Units.Units.Count > 0 && CountAll(game.Enemy) > 0, "");
+            int whole = lan.WholeStates;
+            lan.SpoilMirrorForTest();
+            yield return Until(() => lan.WholeStates > whole, 10f);
+            Check("A spoilt copy is noticed", lan.StateMismatches == 1, $"{lan.StateMismatches}");
+            Check("The whole state comes at once after a mismatch", lan.WholeStates > whole, "");
+            int changes = lan.ChangeSets;
+            yield return Until(() => lan.ChangeSets > changes + 8, 30f);
+            Check("After that the copy is right again", lan.StateMismatches == 1 && lan.ChangeSets > changes + 8, $"{lan.StateMismatches} mismatches, {lan.ChangeSets - changes} changes");
         }
 
         /// <summary>Stage 11, guest of two: writes, pings and floods; gets its own lines back and the host's line.</summary>

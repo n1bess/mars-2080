@@ -86,11 +86,14 @@ namespace MarsGame
             }
             int units = game.Units.Units.Count;
             yield return new WaitForSecondsRealtime(2f);
+            long bytesBefore = LanMatch.Current.SnapshotBytes;
+            float measureFrom = Time.realtimeSinceStartup;
             yield return MeasureHost(10f, $"eight full armies ({units} units)");
+            float allSeven = (LanMatch.Current.SnapshotBytes - bytesBefore) / (Time.realtimeSinceStartup - measureFrom);
             int largest = LanMatch.Current.LargestSnapshot;
-            float perGuest = largest * rate;
-            Log($"Largest snapshot {largest / 1024f:0} KB: {perGuest / 1024f:0} KB/s per guest, {perGuest * 7f * 8f / 1e6f:0.0} Mbit/s for all seven");
-            Check("The snapshots for eight full armies fit a home network", perGuest * 7f * 8f / 1e6f < 80f, $"{perGuest * 7f * 8f / 1e6f:0.0} Mbit/s");
+            Log($"Largest state message {largest / 1024f:0} KB (a whole state); with changes {allSeven / 7f / 1024f:0} KB/s per guest, {allSeven * 8f / 1e6f:0.0} Mbit/s for all seven");
+            Check("The state of eight full armies fits a home network", allSeven * 8f / 1e6f < 80f, $"{allSeven * 8f / 1e6f:0.0} Mbit/s");
+            Check("Changes keep the state small", LanMatch.Current.ChangeSets > LanMatch.Current.WholeStates, $"{LanMatch.Current.WholeStates} whole, {LanMatch.Current.ChangeSets} changes");
             int connected = 0;
             for (int seat = 1; seat < 8; seat++) connected += LanLobby.PeerAt(seat) != null ? 1 : 0;
             Check("All seven guests stay connected under load", connected == 7 && !LanMatch.Current.WaitingForGuest, $"{connected}");
@@ -153,6 +156,7 @@ namespace MarsGame
                 yield return null;
             }
             Log($"Guest {MatchSettings.SeatName(seat)} with {game.Units.Units.Count} units: {frames / 8f:0} fps, longest frame {worst * 1000f:0} ms, {LanMatch.Current.SnapshotsApplied} snapshots applied");
+            Check("The guest's copy of eight armies matches the host's", LanMatch.Current.StateMismatches == 0, $"{LanMatch.Current.StateMismatches} mismatches, {LanMatch.Current.WholeStates} whole, {LanMatch.Current.ChangeSets} changes");
             if (seat == 7)
             {
                 game.Camera.SetZoom(110f);

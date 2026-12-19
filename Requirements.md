@@ -9,7 +9,7 @@ Status: 15.12.2026, version 11
 | Topic | Decision | Status |
 |---|---|---|
 | Game principle | Real-time strategy like Age of Empires, on Mars in the year 2080 | ✅ |
-| Platform | Windows 11, built with Unity; since 18.12.2026 also a Linux version (x86-64), built from the same code; tested 18.12.2026 on Ubuntu 26.04 in WSL 2 (OpenGL), LAN with Windows in both directions | ✅ |
+| Platform | Windows 11, built with Unity; since 18.12.2026 also a Linux version (x86-64), built from the same code; tested 18.12.2026 on Ubuntu 26.04 in WSL 2 (OpenGL), LAN with Windows in both directions; 19.12.2026 also on the graphics card through WSLg (Direct3D 12, 60 fps) | ✅ |
 | Players | One human against one AI player; LAN against a second human since stage 8; up to four players with alliances from stage 9; up to eight on a huge map from stage 10 | ✅ |
 | Game mode | Skirmish, no campaign | ✅ |
 | Match length | 30 to 45 minutes | ✅ |
@@ -361,4 +361,6 @@ From the list of improvements after RC4. Snapshots filtered by sight were propos
 | Map pings | Alt+click on the ground or on the minimap: a marker in your colour blinks there for you and your allies for 5 seconds, with a short tone and a line in the chat ("Anna (Turquoise) marks a place"). Clicking the line moves the camera there. One kind only ✅ |
 | Surrender | In the pause menu, with a confirmation, in every match with more than one colony. Like a fallen Command Center: everything collapses and you watch the rest with the whole map open. Allies play on; with two players the other wins ✅ |
 | Players who are out | See the whole map as before; they chat only with others who are out, and cannot ping, so nobody who sees everything can tell their allies where the enemy is ✅ |
+| LAN sending | Each connection sends on a thread of its own, so a slow or stuck guest never holds up the host's game. While a state still waits to go out, that guest skips the next and then gets the whole state; a connection with more than 8 MB waiting counts as lost ✅ |
+| LAN state | The host sends each guest the whole state once, then five times a second only what changed, in compact numbers (positions to about 2 cm). Every message carries a checksum of the whole state; a guest whose copy differs asks for the whole state at once ✅ |
 | Version | 0.9.0 RC5 ✅ |
