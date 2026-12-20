@@ -70,6 +70,63 @@ namespace MarsGame
                 $"bar {game.Hud.BarShown}, notifications {game.Hud.AlertsShown}");
         }
 
+        bool RowShown(string name)
+        {
+            VisualElement row = game.Hud.Root.Q(name);
+            return row != null && row.style.display.value != DisplayStyle.None;
+        }
+
+        /// <summary>
+        /// The settings screen of 1.1: the number of players, the map size and the resources change only the settings,
+        /// at once and without building a map; the preview in place of the minimap follows them. The title is coloured
+        /// like the start page.
+        /// </summary>
+        IEnumerator SetupWithoutRebuild()
+        {
+            GameBootstrap built = game;
+            MapPreview preview = game.Hud.Setup.Preview;
+            Check("Map preview in place of the minimap while setting up", !game.Hud.MinimapShown && game.Hud.Has("map-preview")
+                && preview.StartsShown == 2 && Mathf.Approximately(preview.DrawnSize, 110f), $"minimap {game.Hud.MinimapShown}, {preview.StartsShown} starts, {preview.DrawnSize} px");
+            bool counts = true;
+            for (int n = 2; n <= 8; n++) counts &= game.Hud.Has($"players-{n}");
+            Check("Player count buttons from 2 to 8, two chosen", counts && game.Hud.Root.Q("players-2").ClassListContains("setup-choice-on"), counts);
+            Check("Two players: only two seat rows", RowShown("seat-1") && !RowShown("seat-2") && !RowShown("seat-7"), $"{RowShown("seat-1")} {RowShown("seat-2")}");
+            Label year = game.Hud.Root.Q<Label>(className: "menu-title-year");
+            Color orange = year != null ? year.resolvedStyle.color : Color.black;
+            Check("Settings title: 2080 in the orange of the start page", year != null && Mathf.Abs(orange.r - 236f / 255f) < 0.02f && Mathf.Abs(orange.g - 128f / 255f) < 0.02f,
+                year != null ? orange.ToString() : "missing");
+            Check("Pause menu has a way back to the start page", game.Hud.Has("start-page"), game.Hud.Has("start-page"));
+
+            float started = Time.realtimeSinceStartup;
+            game.SetPlayerCount(4);
+            float took = Time.realtimeSinceStartup - started;
+            yield return Seconds(0.4f);
+            Check("Four players: chosen at once, no map built", FindAnyObjectByType<GameBootstrap>() == built && game.Hud.Setup.Open && took < 0.1f
+                && MatchSettings.PlayerCount == 4 && !game.WorldFitsSettings, $"{took * 1000f:0} ms, {MatchSettings.PlayerCount} players");
+            Check("Four players: four seat rows", RowShown("seat-3") && !RowShown("seat-4"), $"{RowShown("seat-3")} {RowShown("seat-4")}");
+            Check("Four players: the preview shows the large map with four starts", preview.StartsShown == 4 && Mathf.Approximately(preview.DrawnSize, 145f),
+                $"{preview.StartsShown} starts, {preview.DrawnSize} px");
+            yield return SetupSizes("Four players before the map is built", false, true, false, 1);
+
+            game.SetPlayerCount(8);
+            yield return Seconds(0.5f);
+            Check("Eight players: eight rows and the huge map in the preview", RowShown("seat-7") && preview.StartsShown == 8 && Mathf.Approximately(preview.DrawnSize, 180f),
+                $"{preview.StartsShown} starts, {preview.DrawnSize} px");
+            yield return SetupSizes("Eight players before the map is built", false, false, true, 2);
+            yield return Shot("a01b_settings_eight");
+
+            game.SetPlayerCount(2);
+            game.ResizeMap(true);
+            game.ChangeResources(true);
+            yield return Seconds(0.3f);
+            Check("Large map and plenty chosen without a map built", FindAnyObjectByType<GameBootstrap>() == built && preview.StartsShown == 2
+                && Mathf.Approximately(preview.DrawnSize, 145f) && MatchSettings.LargeMap && MatchSettings.PlentyResources, preview.DrawnSize);
+            game.ResizeMap(false);
+            game.ChangeResources(false);
+            yield return Seconds(0.3f);
+            Check("Back to the settings the map was built for: nothing to build at the start", game.WorldFitsSettings && !RowShown("seat-2"), game.WorldFitsSettings);
+        }
+
         IEnumerator SetupScreenChoices()
         {
             Check("Settings screen shown before the match", game.Hud.Setup != null && game.Hud.Setup.Open && game.Hud.Has("start-match"), game.Hud.Setup != null);
@@ -77,6 +134,7 @@ namespace MarsGame
             yield return SetupSizes("Two players", true, true, false, 0);
             yield return Seconds(1f);
             yield return Shot("a01_settings");
+            yield return SetupWithoutRebuild();
             if (Application.isFocused)
             {
                 // The opponent's type cycles Random → Aggressive → Economic → Defensive
@@ -362,8 +420,38 @@ namespace MarsGame
             game = FindAnyObjectByType<GameBootstrap>();
             Check("Play again opens the settings screen", game.Hud.Setup != null && game.Hud.Setup.Open && Time.timeScale == 0f, game.Hud.Setup != null);
             Check("Settings survive Play again", MatchSettings.Personality == Personality.Aggressive, MatchSettings.Personality);
+            yield return StartWithNewSettings();
+        }
+
+        /// <summary>
+        /// Start Match after the number of players changed (1.1): the loading screen with a tip shows while the map is
+        /// built, then the match begins at once, without the settings screen again.
+        /// </summary>
+        IEnumerator StartWithNewSettings()
+        {
+            GameBootstrap old = game;
+            game.SetPlayerCount(3);
             game.Hud.Setup.Confirm();
-            yield return Seconds(1f);
+            yield return null;
+            string tip = game.Hud.Root.Q<Label>("loading-tip")?.text ?? "";
+            Check("Start Match with new settings shows the loading screen with a tip", old.Hud.LoadingShown && tip.Length > 20, tip);
+            float start = Time.realtimeSinceStartup;
+            while (game == null || game == old)
+            {
+                game = FindAnyObjectByType<GameBootstrap>();
+                if (Time.realtimeSinceStartup - start > 60f) break;
+                yield return null;
+            }
+            float seconds = Time.realtimeSinceStartup - start;
+            yield return null;
+            string after = game.Hud.Root.Q<Label>("loading-tip")?.text ?? "";
+            Check("The new scene keeps the same tip while it fades in", game.Hud.LoadingShown && after == tip, after);
+            yield return Shot("a18_loading");
+            Check("Then the match begins at once, built for three players", Match.State == MatchState.Running && (game.Hud.Setup == null || !game.Hud.Setup.Open)
+                && game.Colonies.Count == 3 && game.WorldFitsSettings, $"{Match.State}, {game.Colonies.Count} colonies, {seconds:0.0} s to build");
+            yield return Seconds(2f);
+            Check("The loading screen is gone, the minimap is back", !game.Hud.LoadingShown && game.Hud.MinimapShown, $"{game.Hud.LoadingShown}, {game.Hud.MinimapShown}");
+            yield return Shot("a19_three_players_started");
         }
 
         /// <summary>Close-ups for the images folder: the tower stages, a flag, the settings and end screens.</summary>

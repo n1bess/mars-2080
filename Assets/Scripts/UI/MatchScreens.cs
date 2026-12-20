@@ -38,7 +38,7 @@ namespace MarsGame
             backdrop.AddToClassList("setup-backdrop");
             VisualElement frame = Ui.Add(backdrop, "setup", true);
             // The choices scroll when the window is low; title, start and the way back stay in view
-            Ui.AddLabel(frame, "MARS 2080", "menu-title");
+            Ui.AddTitle(frame);
             var box = scroll = new ScrollView { name = "setup-scroll" };
             box.AddToClassList("setup-scroll");
             bool lan = NetSession.IsHost;
@@ -55,8 +55,12 @@ namespace MarsGame
                 lanStatus.name = "lan-status";
             }
 
-            Ui.AddLabel(box, "Your faction", "setup-heading");
-            VisualElement factions = Ui.Add(box, "setup-row");
+            // Two columns on the wide screen (1.1): faction and the number of players side by side
+            VisualElement top = Ui.Add(box, "setup-columns");
+            VisualElement left = Ui.Add(top, "setup-column");
+            VisualElement right = Ui.Add(top, "setup-column");
+            Ui.AddLabel(left, "Your faction", "setup-heading");
+            VisualElement factions = Ui.Add(left, "setup-row");
             for (int i = 0; i <= 2; i++)
             {
                 Faction? choice = i < 2 ? (Faction)i : null;
@@ -70,7 +74,18 @@ namespace MarsGame
                     shownLobby = LanLobby.Version;
                 }));
             }
-            factionNote = Ui.AddLabel(box, "", "setup-note");
+            factionNote = Ui.AddLabel(left, "", "setup-note");
+
+            Ui.AddLabel(right, "Number of players", "setup-heading");
+            VisualElement counts = Ui.Add(right, "setup-row");
+            for (int n = 2; n <= MatchSettings.MaxSeats; n++)
+            {
+                int count = n;
+                Button button = Ui.AddButton(counts, $"players-{count}", count.ToString(), "setup-choice", () => game.SetPlayerCount(count));
+                button.AddToClassList("setup-count");
+                countButtons.Add(button);
+            }
+            countNote = Ui.AddLabel(right, "", "setup-note");
 
             VisualElement row;
             {
@@ -84,8 +99,15 @@ namespace MarsGame
                 seatNote = Ui.AddLabel(box, "", "setup-note");
             }
 
-            Ui.AddLabel(box, "Map size and resources", "setup-heading");
-            row = Ui.Add(box, "setup-row");
+            // Below the seats three columns: map size and resources, weather, victory conditions
+            VisualElement bottom = Ui.Add(box, "setup-columns");
+            left = Ui.Add(bottom, "setup-column");
+            VisualElement middle = Ui.Add(bottom, "setup-column");
+            right = Ui.Add(bottom, "setup-column");
+            // The rules of the victory paths stay on one line each
+            right.AddToClassList("setup-column-wide");
+            Ui.AddLabel(left, "Map size", "setup-heading");
+            row = Ui.Add(left, "setup-row");
             // Small and large for two players, large for three or four, huge for five to eight: the others are greyed out
             sizeButtons.Add(Ui.AddButton(row, "size-Small", "Small map", "setup-choice", () => game.ResizeMap(false)));
             sizeButtons.Add(Ui.AddButton(row, "size-Large", "Large map", "setup-choice", () =>
@@ -93,20 +115,21 @@ namespace MarsGame
                 if (!MatchSettings.FourCorners) game.ResizeMap(true);
             }));
             sizeButtons.Add(Ui.AddButton(row, "size-Huge", "Huge map", "setup-choice", () => { }));
-            Ui.Add(row, "setup-gap");
+            Ui.AddLabel(left, "Resources", "setup-heading");
+            row = Ui.Add(left, "setup-row");
             foreach (bool plenty in new[] { false, true })
             {
                 bool choice = plenty;
                 resourceButtons.Add(Ui.AddButton(row, plenty ? "resources-Plenty" : "resources-Normal", plenty ? "Plenty" : "Normal", "setup-choice",
                     () => game.ChangeResources(choice)));
             }
-            sizeNote = Ui.AddLabel(box, "", "setup-note");
+            sizeNote = Ui.AddLabel(left, "", "setup-note");
 
-            Ui.AddLabel(box, "Victory conditions", "setup-heading");
+            Ui.AddLabel(right, "Victory conditions", "setup-heading");
             foreach (VictoryPath path in Enum.GetValues(typeof(VictoryPath)))
             {
                 VictoryPath choice = path;
-                Button button = Ui.AddButton(box, $"path-{path}", "", "setup-path", () =>
+                Button button = Ui.AddButton(right, $"path-{path}", "", "setup-path", () =>
                 {
                     // At least one way to win stays on
                     if (MatchSettings.IsOn(choice) && OnCount() == 1) return;
@@ -121,34 +144,44 @@ namespace MarsGame
                 pathButtons.Add(button);
             }
 
-            Ui.AddLabel(box, "Mars weather", "setup-heading");
-            stormButtons.Add(StormButton(box, "storm-Sand", "Sandstorms", "About twice a match a wall of dust crosses the map: half sight, slow units, little solar power",
+            Ui.AddLabel(middle, "Mars weather", "setup-heading");
+            stormButtons.Add(StormButton(middle, "storm-Sand", "Sandstorms", "About twice a match a wall of dust crosses the map: half sight, slow units, little solar power",
                 () => MatchSettings.Sandstorms = !MatchSettings.Sandstorms));
-            stormButtons.Add(StormButton(box, "storm-Solar", "Solar storms", "About once a match: radiation hurts people outdoors, drones land, turrets fail",
+            stormButtons.Add(StormButton(middle, "storm-Solar", "Solar storms", "About once a match: radiation hurts people outdoors, drones land, turrets fail",
                 () => MatchSettings.SolarStorms = !MatchSettings.SolarStorms));
 
             this.game = game;
-            start = Ui.AddButton(frame, "start-match", "Start Match", "menu-button", Confirm);
-            start.AddToClassList("setup-start");
+            // In place of the minimap: the map these settings will build, without building it (1.1)
+            preview = new MapPreview(backdrop, game.Map.Seed);
+            // One row at the bottom: the ways out on the left, Start Match large on the right
             VisualElement more = Ui.Add(frame, "setup-more");
             Ui.AddButton(more, "back-to-title", lan ? "Leave LAN game" : "Start page", "menu-button", game.BackToTitle);
             if (!lan) Ui.AddButton(more, "load-game", "Load Game", "menu-button", game.Hud.ShowSavesFromSetup);
+            start = Ui.AddButton(more, "start-match", "Start Match", "menu-button", Confirm);
+            start.AddToClassList("setup-start");
             Refresh();
         }
 
         readonly GameBootstrap game;
+        readonly MapPreview preview;
+
+        /// <summary>Tests: the map preview in place of the minimap.</summary>
+        public MapPreview Preview => preview;
         readonly ScrollView scroll;
         readonly Label lanStatus;
 
         static readonly string[] SeatKindNames = { "Closed", "Player", "AI" };
 
-        /// <summary>The next kind of a seat: AI or closed; in a LAN game also a player. The first opponent is never closed.</summary>
+        /// <summary>
+        /// The next kind of an open seat: in a LAN game a player or an AI, otherwise always an AI. Seats open and close
+        /// with the number of players (1.1).
+        /// </summary>
         static SeatKind NextKind(int seat, SeatKind kind)
         {
-            if (!NetSession.IsHost) return seat == 1 ? kind : kind == SeatKind.Closed ? SeatKind.Ai : SeatKind.Closed;
-            if (seat == 1) return kind == SeatKind.Human ? SeatKind.Ai : SeatKind.Human;
-            return kind switch { SeatKind.Closed => SeatKind.Human, SeatKind.Human => SeatKind.Ai, _ => SeatKind.Closed };
+            if (!NetSession.IsHost || kind == SeatKind.Closed) return kind;
+            return kind == SeatKind.Human ? SeatKind.Ai : SeatKind.Human;
         }
+
 
         void AddSeat(VisualElement box, int seat)
         {
@@ -225,10 +258,17 @@ namespace MarsGame
         {
             if (seatNote == null) return;
             bool many = MatchSettings.FourCorners;
+            int players = MatchSettings.PlayerCount;
+            for (int i = 0; i < countButtons.Count; i++) countButtons[i].EnableInClassList("setup-choice-on", i + 2 == players);
+            countNote.text = players == 2 ? "Two players: the small or the large map"
+                : players <= 4 ? $"{players} players: the large map with the starts in its corners"
+                : $"{players} players: the huge map with the starts in a ring";
             for (int seat = 0; seat < MatchSettings.MaxSeats; seat++)
             {
                 Seat data = MatchSettings.Seats[seat];
                 bool open = data.Kind != SeatKind.Closed;
+                // Only as many rows as there are players
+                Ui.Show(scroll.Q($"seat-{seat}"), open);
                 bool human = data.Kind == SeatKind.Human && seat > 0;
                 if (seatButtons[seat, 0] != null)
                 {
@@ -238,7 +278,7 @@ namespace MarsGame
                         : (LanLobby.IsReady(seat) ? "✓ " : "") + (string.IsNullOrEmpty(data.Nickname) ? "Player" : data.Nickname);
                     seatButtons[seat, 0].EnableInClassList("seat-ready", human && LanLobby.IsReady(seat));
                     seatButtons[seat, 0].EnableInClassList("setup-choice-on", open);
-                    seatButtons[seat, 0].EnableInClassList("seat-locked", seat == 1 && !NetSession.IsHost);
+                    seatButtons[seat, 0].EnableInClassList("seat-locked", !NetSession.IsHost);
                     // Two players: the opponent plays the other faction, as always. LAN players pick their own
                     seatButtons[seat, 1].text = !many ? "The other" : data.Faction.HasValue ? MatchSettings.Describe(data.Faction.Value) : "Random";
                     seatButtons[seat, 1].SetEnabled(open && many && !human);
@@ -255,7 +295,7 @@ namespace MarsGame
             string about = lastSeat == 0 || last.Kind != SeatKind.Ai ? ""
                 : $"{MatchSettings.SeatName(lastSeat)}: {DifficultyNotes[(int)last.Difficulty]}. {PersonalityNotes[last.Personality.HasValue ? (int)last.Personality.Value : 3]}. ";
             seatNote.text = TwoSides()
-                ? about + "The same team number makes allies from the start. Three or four players play the large map with the starts in its corners, five to eight the huge map with the starts in a ring"
+                ? about + "The same team number makes allies from the start"
                 : "Everyone is in one team: give at least one player another team number";
             seatNote.EnableInClassList("setup-warning", !TwoSides());
         }
@@ -269,6 +309,8 @@ namespace MarsGame
         readonly Button start;
         readonly List<Button> stormButtons = new List<Button>();
         readonly List<Button> sizeButtons = new List<Button>();
+        readonly List<Button> countButtons = new List<Button>();
+        readonly Label countNote;
         readonly List<Button> resourceButtons = new List<Button>();
 
         Button StormButton(VisualElement box, string name, string title, string rule, Action toggle)
@@ -342,9 +384,8 @@ namespace MarsGame
         {
             if (!Open || !TwoSides()) return;
             Ui.Show(backdrop, false);
-            // Random is settled now; the opponent gets the other faction
-            if (!MatchSettings.PlayerFaction.HasValue) game.SetPlayerFaction((Faction)UnityEngine.Random.Range(0, 2));
-            game.BeginMatch();
+            // The map is built now if the settings changed it; Random is settled when the match begins
+            game.StartFromSetup();
         }
 
         static int OnCount()
@@ -371,6 +412,7 @@ namespace MarsGame
                 : "Large: 2.4 × the area, 90 minutes. Plenty: twice the fields in the valley, for fast expansion";
             for (int i = 0; i < resourceButtons.Count; i++) resourceButtons[i].EnableInClassList("setup-choice-on", MatchSettings.PlentyResources == (i == 1));
             RefreshSeats();
+            preview.Refresh();
             start.SetEnabled(TwoSides() && (!NetSession.IsHost || LanLobby.AllSeated));
             for (int i = 0; i < pathButtons.Count; i++)
             {

@@ -308,9 +308,22 @@ namespace MarsGame
             }
             yield return Press(UnityEngine.InputSystem.Key.Escape);
             yield return Seconds(0.3f);
+            bool menuOpen = game.Paused;
             yield return ClickAt(game.Hud.ScreenCenterOf("settings"), false);
             yield return Seconds(0.3f);
-            Check("Settings in the pause menu", game.Hud.Has("Graphics-High") && game.Hud.Has("Music-up"), game.Hud.Has("Graphics-High"));
+            if (!game.Hud.Has("Game speed-Fast") && !Application.isFocused)
+            {
+                // The window lost its focus on the way: the click never reached the menu
+                report.Add("SKIPPED Settings clicks, window lost its focus");
+                game.SetPaused(false);
+                yield break;
+            }
+            Check("Settings in the pause menu", game.Hud.Has("Graphics-High") && game.Hud.Has("Music-up"), $"menu open {menuOpen}, settings {game.Hud.Has("Graphics-High")}, focus {Application.isFocused}");
+            if (!game.Hud.Has("Game speed-Fast"))
+            {
+                game.SetPaused(false);
+                yield break;
+            }
             yield return ClickAt(game.Hud.ScreenCenterOf("Game speed-Fast"), false);
             yield return Shot("f01_settings");
             yield return Press(UnityEngine.InputSystem.Key.Escape);

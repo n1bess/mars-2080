@@ -7,12 +7,12 @@ namespace MarsGame
     /// <summary>
     /// Which version and which build this is, so players can see at a glance whether everyone has the same one.
     /// The versions before 1.0 followed the stages (0.9 = stage 9); "rc" marks a release candidate handed out for
-    /// testing and counts up with each one. 1.0.0 is the first final release (19.12.2026). The build stamp is the time the player was built, written by the editor's build step.
+    /// testing and counts up with each one. 1.0.0 is the first final release (19.12.2026), 1.1.0 reworks the New Game screen (20.12.2026). The build stamp is the time the player was built, written by the editor's build step.
     /// </summary>
     public static class BuildInfo
     {
         /// <summary>Raise with every build handed out; also the Windows file version (PlayerSettings.bundleVersion).</summary>
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         /// <summary>Resources file the build step writes, "yyyyMMdd-HHmm".</summary>
         public const string StampResource = "BuildStamp";

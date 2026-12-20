@@ -114,6 +114,9 @@ namespace MarsGame
             return new Vector2((world.x / MapData.PlaySize + 0.5f) * rect.width, (0.5f - world.z / MapData.PlaySize) * rect.height);
         }
 
+        /// <summary>Hidden on the settings screen, where the map preview takes its place (1.1).</summary>
+        public void Hide(bool hide) => Ui.Show(frame, !hide);
+
         public void Tick()
         {
             view.style.rotate = new Rotate(new Angle(-game.Camera.Yaw, AngleUnit.Degree));

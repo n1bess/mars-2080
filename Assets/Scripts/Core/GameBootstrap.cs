@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,6 +15,25 @@ namespace MarsGame
         static readonly Cost EnemyStock = new Cost(3000, 1000, 200);
 
         static int? requestedSeed;
+
+        /// <summary>
+        /// Set before the scene loads for a match that should begin at once (Start Match with new settings, 1.1):
+        /// the settings screen does not open again, the match starts as soon as the world stands.
+        /// </summary>
+        static bool beginOnLoad;
+
+        /// <summary>The loading screen shows while the next scene builds its map, and a moment after.</summary>
+        static bool loadingScreen;
+
+        /// <summary>The settings this world was built for; the settings screen changes them without building anew.</summary>
+        string builtFor;
+
+        /// <summary>What the map and the colonies depend on: the open seats, the map size and the resources.</summary>
+        static string WorldKey() =>
+            $"{string.Join(",", MatchSettings.ActiveSeats())}|{MatchSettings.LargeMap}|{MatchSettings.PlentyResources}";
+
+        /// <summary>Whether the world on screen was built for the settings as they are now.</summary>
+        public bool WorldFitsSettings => builtFor == WorldKey();
 
         [SerializeField] GameAssets assets;
         [SerializeField] RtsCamera rtsCamera;
@@ -77,6 +97,7 @@ namespace MarsGame
             NetIds.Reset();
             Orders.Bind(this);
             CreateWorld(seed);
+            builtFor = WorldKey();
             // The opening world is the same on both LAN computers, numbers included
             NetSession.Applying = true;
             try { FoundColony(); }
@@ -122,6 +143,13 @@ namespace MarsGame
                 BeginMatch();
                 NetSession.Current.Send(NetMessage.Ready, null);
             }
+            else if (beginOnLoad)
+            {
+                // Start Match with new settings: the world was built for them, the match begins at once
+                beginOnLoad = false;
+                TitleScreen.Seen = true;
+                StartChosenMatch();
+            }
             else if (MatchSettings.SkipSetup || MatchSettings.Practice)
             {
                 BeginMatch();
@@ -137,6 +165,10 @@ namespace MarsGame
                 if (TitleScreen.Seen) Hud.ShowSetup();
                 else Hud.ShowTitle();
             }
+            // The last frame of the scene before still shows the loading screen; this one takes over, on top of
+            // everything, and fades out
+            if (loadingScreen) Hud.ShowLoading(true);
+            loadingScreen = false;
         }
 
         /// <summary>
@@ -177,6 +209,30 @@ namespace MarsGame
                     if (shares.TryGetValue(building, out float share)) building.SetHealthShare(share);
                 }
             }
+        }
+
+        /// <summary>
+        /// Start Match on the settings screen (1.1). Changing the settings builds nothing; only here, and only when the
+        /// world no longer fits them, the map is built anew behind the loading screen and the match begins right after.
+        /// </summary>
+        public void StartFromSetup()
+        {
+            if (WorldFitsSettings)
+            {
+                StartChosenMatch();
+                return;
+            }
+            beginOnLoad = true;
+            RequestMap(Map.Seed);
+            LoadAgain();
+        }
+
+        /// <summary>The factions as chosen, Random settled now, then the clock starts.</summary>
+        void StartChosenMatch()
+        {
+            // Each seat's own faction is applied here too, now that the settings screen no longer rebuilds the world
+            if (!NetSession.IsGuest) SetPlayerFaction(MatchSettings.PlayerFaction ?? (Faction)Random.Range(0, 2));
+            BeginMatch();
         }
 
         /// <summary>Starts the clock and wakes the opponent; called by the settings screen.</summary>
@@ -292,7 +348,7 @@ namespace MarsGame
         public void LoadAgainForTest() => LoadAgain();
 #endif
 
-        /// <summary>The same scene again with what MatchSettings now say (LAN start).</summary>
+        /// <summary>The same scene again with what MatchSettings now say (LAN start), behind the loading screen.</summary>
         public void Reload() => LoadAgain();
 
         void OnMatchEnded()
@@ -565,35 +621,52 @@ namespace MarsGame
             LoadAgain();
         }
 
-        /// <summary>The same map again in the other size (setup screen).</summary>
+        /// <summary>The other map size (setup screen); the map is built when the match starts.</summary>
         public void ResizeMap(bool large)
         {
             if (MatchSettings.LargeMap == large || (!large && MatchSettings.FourCorners)) return;
             MatchSettings.LargeMap = large;
             LanLobby.SettingsChanged();
-            RequestMap(Map.Seed);
-            LoadAgain();
+            Hud.Setup?.Refresh();
         }
 
-        /// <summary>The same map again with other seats taken or closed (setup screen): the colonies are founded anew.</summary>
+        /// <summary>A seat taken by a LAN player or the AI (setup screen); the colonies are founded when the match starts.</summary>
         public void ChangeSeat(int seat, SeatKind kind)
         {
             if (seat <= 0 || seat >= MatchSettings.MaxSeats || MatchSettings.Seats[seat].Kind == kind) return;
             MatchSettings.Seats[seat].Kind = kind;
             // A LAN player whose seat goes to the AI or closes has to leave
             LanLobby.SeatsChanged();
-            RequestMap(Map.Seed);
-            LoadAgain();
+            Hud.Setup?.Refresh();
         }
 
-        /// <summary>The same map again with normal or plenty of resources (setup screen).</summary>
+        /// <summary>
+        /// The number of players on the settings screen (1.1): the first seats are open, the rest closed. Seats that
+        /// open come as AIs; the map is built only when the match starts.
+        /// </summary>
+        public void SetPlayerCount(int count)
+        {
+            count = Mathf.Clamp(count, 2, MatchSettings.MaxSeats);
+            bool changed = false;
+            for (int seat = 1; seat < MatchSettings.MaxSeats; seat++)
+            {
+                Seat data = MatchSettings.Seats[seat];
+                SeatKind kind = seat >= count ? SeatKind.Closed : data.Kind == SeatKind.Closed ? SeatKind.Ai : data.Kind;
+                changed |= kind != data.Kind;
+                data.Kind = kind;
+            }
+            if (!changed) return;
+            LanLobby.SeatsChanged();
+            Hud.Setup?.Refresh();
+        }
+
+        /// <summary>Normal or plenty of resources (setup screen); the map is built when the match starts.</summary>
         public void ChangeResources(bool plenty)
         {
             if (MatchSettings.PlentyResources == plenty) return;
             MatchSettings.PlentyResources = plenty;
             LanLobby.SettingsChanged();
-            RequestMap(Map.Seed);
-            LoadAgain();
+            Hud.Setup?.Refresh();
         }
 
         /// <summary>The practice map with the guided steps.</summary>
@@ -662,8 +735,35 @@ namespace MarsGame
             }
         }
 
+        /// <summary>
+        /// The scene again, behind the loading screen (1.1): it is drawn for two frames first, so it stays on screen
+        /// while the next scene builds its map, and that scene fades it out.
+        /// </summary>
         void LoadAgain()
         {
+            if (loadingNow) return;
+            loadingNow = true;
+            if (Hud == null || !isActiveAndEnabled)
+            {
+                LoadNow();
+                return;
+            }
+            Hud.ShowLoading(false);
+            StartCoroutine(LoadAfterFrames());
+        }
+
+        bool loadingNow;
+
+        IEnumerator LoadAfterFrames()
+        {
+            yield return null;
+            yield return null;
+            LoadNow();
+        }
+
+        void LoadNow()
+        {
+            loadingScreen = true;
             // Every match begins in the early morning with the plain Martian sky
             SkyTint.Restore();
             DayCycle.Restart();

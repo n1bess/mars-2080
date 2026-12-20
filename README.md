@@ -8,7 +8,7 @@ the planet, against the AI or against friends on the local network.
 
 ![A colony at dawn](Docs/screenshots/colony.jpg)
 
-> **Status:** version 1.0.0, the first final release. The Linux version is still experimental.
+> **Status:** version 1.1.0. The Linux version is still experimental.
 
 ## Features
 

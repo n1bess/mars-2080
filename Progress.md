@@ -315,3 +315,13 @@ First change request for the public release candidate.
 - [x] Start page: "Against up to seven AIs or LAN players · Windows and Linux" instead of three players; Diplomacy note: three to eight players
 - [x] Tests: the settings screen with two, four and eight players shows only the allowed sizes and hides the resource bar and notifications; the final test skips its formation and card clicks, like its other clicks, when the window has no focus
 - [x] Release 1.0.0 with the Windows ZIP, the Linux archive and the SBOM
+
+## Release 1.1.0 20.12.2026
+- [x] Version 1.1.0
+- [x] New Game screen over nearly the whole screen, in two columns; the controls help and the map preview stay free on the right
+- [x] Number of players as buttons from 2 to 8; only that many seat rows show
+- [x] No map is built while setting up: players, seats, map size and resources take effect at once (before: about a second for every click); the map is built at Start Match, only when needed, and the match begins right after
+- [x] Map preview in place of the minimap: the map size and the starts in the seat colours, from the map number without building the map
+- [x] Loading screen with a random tip whenever a map is built; it fades out when the world stands
+- [x] "MARS 2080" on the settings screen and in the pause menu coloured like the start page; "Start Page" button in the pause menu
+- [x] Tests: player count, seat rows, sizes and preview change without a new map and in under 0.1 s; going back to the built settings needs no new map; Start Match with three players shows the loading screen with the same tip before and after loading and then starts the match at once

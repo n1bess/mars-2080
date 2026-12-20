@@ -510,11 +510,26 @@
 }
 
 .menu-title {
+    flex-direction: row;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* Like the start page: MARS light, 2080 orange */
+.menu-title-mars,
+.menu-title-year {
     font-size: 42px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     letter-spacing: 6px;
-    color: rgb(255, 226, 200);
+    color: rgb(255, 228, 204);
+    margin: 0;
+    padding: 0;
+}
+
+.menu-title-year {
+    margin-left: 18px;
+    color: rgb(236, 128, 60);
 }
 
 .menu-subtitle {
@@ -610,12 +625,14 @@
 
 .setup-more {
     flex-direction: row;
+    margin-top: 16px;
 }
 
 .setup-more .menu-button {
     flex-grow: 1;
-    height: 40px;
-    margin: 6px 4px 0 4px;
+    flex-basis: 0;
+    height: 58px;
+    margin: 0 4px;
     font-size: 17px;
 }
 
@@ -662,10 +679,14 @@
     background-color: rgba(12, 6, 4, 0.45);
 }
 
+/* Nearly the whole screen (1.1): the controls help and the map preview stay free on the right */
 .setup {
-    width: 900px;
-    max-height: 96%;
-    padding: 22px 40px 22px 40px;
+    position: absolute;
+    left: 90px;
+    top: 35px;
+    right: 507px;
+    bottom: 25px;
+    padding: 16px 40px 20px 40px;
     background-color: rgba(34, 20, 15, 0.97);
     border-top-width: 4px;
     border-top-color: rgb(226, 120, 58);
@@ -673,7 +694,7 @@
 }
 
 .setup-heading {
-    margin: 14px 0 6px 0;
+    margin: 10px 0 5px 0;
     font-size: 15px;
     -unity-font-style: bold;
     letter-spacing: 2px;
@@ -725,7 +746,32 @@
 /* The choices scroll inside the settings screen when the window is low */
 .setup-scroll {
     flex-shrink: 1;
-    flex-grow: 0;
+    flex-grow: 1;
+}
+
+.setup-columns {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.setup-column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 36px;
+}
+
+.setup-column:last-child {
+    margin-right: 0;
+}
+
+.setup-column-wide {
+    flex-grow: 1.5;
+}
+
+.setup-count {
+    min-width: 0;
+    font-size: 20px;
+    -unity-font-style: bold;
 }
 
 .setup-scroll .unity-scroll-view__content-container > * {
@@ -751,9 +797,9 @@
 .setup-path {
     flex-direction: row;
     align-items: center;
-    height: 54px;
-    margin: 3px 0;
-    padding: 0 12px;
+    min-height: 44px;
+    margin: 2px 0;
+    padding: 3px 12px;
     background-color: rgb(46, 28, 20);
     border-width: 0;
     border-radius: 4px;
@@ -791,10 +837,15 @@
 .setup-path-rule {
     font-size: 14px;
     color: rgb(205, 178, 158);
+    white-space: normal;
 }
 
-.setup-start {
-    margin-top: 20px;
+.setup-path-text {
+    flex-shrink: 1;
+}
+
+.setup-more .setup-start {
+    flex-grow: 2;
     height: 58px;
     font-size: 22px;
     -unity-font-style: bold;
@@ -1477,7 +1528,7 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    margin: 0 0 4px 0;
+    margin: 0 0 3px 0;
 }
 
 .seat-head {
@@ -1527,7 +1578,7 @@
 .seat-cell {
     flex-grow: 1;
     flex-basis: 0;
-    height: 34px;
+    height: 31px;
     margin: 0 4px 0 0;
     font-size: 15px;
     color: rgb(230, 212, 198);
@@ -1722,4 +1773,123 @@
     flex-grow: 1;
     font-size: 16px;
     margin: 0;
+}
+
+/* ---- Map preview on the settings screen (1.1) ---- */
+
+.map-preview {
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    width: 300px;
+    padding: 8px 12px 8px 12px;
+    align-items: center;
+    background-color: rgba(26, 15, 11, 0.9);
+    border-top-width: 3px;
+    border-top-color: rgb(226, 120, 58);
+    border-radius: 4px;
+}
+
+.map-preview-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    color: rgb(226, 150, 100);
+    margin-bottom: 6px;
+}
+
+.map-preview-area {
+    width: 186px;
+    height: 186px;
+    align-items: center;
+    justify-content: center;
+}
+
+.map-preview-map {
+    border-width: 2px;
+    border-color: rgba(210, 225, 240, 0.35);
+    border-radius: 6px;
+    transition-property: width, height;
+    transition-duration: 0.25s;
+}
+
+.map-preview-start {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgb(255, 244, 232);
+}
+
+.map-preview-caption {
+    margin-top: 6px;
+    font-size: 14px;
+    color: rgb(230, 212, 198);
+}
+
+/* ---- Loading screen while a map is built (1.1) ---- */
+
+.loading-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(30, 15, 10);
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 0.7s;
+}
+
+.loading-gone {
+    opacity: 0;
+}
+
+.loading-box {
+    width: 760px;
+    align-items: center;
+}
+
+.loading-box .menu-title-mars,
+.loading-box .menu-title-year {
+    font-size: 72px;
+    letter-spacing: 12px;
+}
+
+.loading-box .menu-title-year {
+    margin-left: 40px;
+}
+
+.loading-status {
+    margin: 18px 0 64px 0;
+    font-size: 20px;
+    color: rgb(205, 178, 158);
+}
+
+.loading-tip-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 3px;
+    color: rgb(236, 128, 60);
+    margin-bottom: 8px;
+}
+
+.loading-tip {
+    font-size: 22px;
+    color: rgb(250, 234, 220);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+/* The settings screen keeps its title short, so eight seats fit without scrolling */
+.setup .menu-title-mars,
+.setup .menu-title-year {
+    font-size: 36px;
+}
+
+.setup .menu-subtitle {
+    margin-bottom: 6px;
 }

@@ -375,3 +375,16 @@ From the list of improvements after RC4. Snapshots filtered by sight were propos
 | Map sizes | Three buttons: Small, Large, Huge. Only the sizes the number of players allows can be chosen, the others are greyed out: two players small or large, three or four players large, five to eight players huge ✅ |
 | Steam vents | Checked on 20 maps of each kind before the release: every map has vents, as many for every player; a Geothermal Plant fits on every vent and the colonists can walk there. The check found a few vents on ground too steep for the plant (huge map) and a few nobody could walk to: the ground under a steep vent is now levelled, and an unreachable vent moves to the nearest flat, reachable place, like a deposit ✅ |
 | Start page | The line at the bottom reads "Against up to seven AIs or LAN players · Windows and Linux" (it still said three players); the Diplomacy window's note says three to eight players ✅ |
+
+## Release 1.1.0 (decision 20.12.2026)
+
+| Topic | Decision |
+|---|---|
+| Version | 1.1.0, released on GitHub as the latest final release after the full test round ✅ |
+| New Game screen | Covers nearly the whole screen; only the controls help and the map preview on the right stay free. Faction and number of players, map size and weather, and the victory conditions sit side by side in two columns ✅ |
+| Number of players | A row of buttons from 2 to 8 instead of eight seat rows to open and close: only as many seat rows show as there are players, each seat keeps its colour. New seats come as AIs; in a LAN game the host switches a seat between player and AI ✅ |
+| Map building | Changing the number of players, the seats, the map size or the resources builds nothing and takes effect at once. The map is built when Start Match is pressed, and only if the settings changed what it depends on; the match then begins right away, without the settings screen again. The LAN host builds at the start too ✅ |
+| Map preview | In place of the minimap while setting up: a sketch of the map whose size follows the map size (small, large, huge), with the starts where the map will have them, in the seat colours ✅ |
+| Loading screen | Whenever a map is built (Start Match with new settings, New Map, Play again, LAN start, the start page, a save game): "MARS 2080", "Building the map…" and a random tip about the game; it fades out once the world stands ✅ |
+| Title | "MARS 2080" on the settings screen and in the pause menu as on the start page: MARS light, 2080 orange ✅ |
+| Pause menu | New button "Start Page": back to the start page without quitting the game ✅ |

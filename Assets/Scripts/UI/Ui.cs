@@ -13,6 +13,16 @@ namespace MarsGame
             return element;
         }
 
+        /// <summary>"MARS 2080" at the top of a menu, coloured like the start page: MARS light, 2080 orange (1.1).</summary>
+        public static VisualElement AddTitle(VisualElement parent)
+        {
+            VisualElement row = Add(parent, "menu-title");
+            row.name = "menu-title";
+            AddLabel(row, "MARS", "menu-title-mars");
+            AddLabel(row, "2080", "menu-title-year");
+            return row;
+        }
+
         public static Label AddLabel(VisualElement parent, string text, string className)
         {
             var label = new Label(text) { pickingMode = PickingMode.Ignore };

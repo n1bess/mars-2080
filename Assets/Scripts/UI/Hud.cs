@@ -70,6 +70,68 @@ namespace MarsGame
 
         public SetupScreen Setup { get; private set; }
 
+        /// <summary>Tests: whether the minimap shows.</summary>
+        public bool MinimapShown => root.Q("minimap")?.resolvedStyle.display != DisplayStyle.None;
+
+        /// <summary>Shown while a map is built (1.1); a tip for the waiting player, picked at random.</summary>
+        static readonly string[] Tips =
+        {
+            "Hold more than half of the ice fields for 6 minutes to win, even against a larger army.",
+            "The Terraforming Tower wins the match if it stands complete for 5 minutes. Guard it well.",
+            "Geothermal Plants stand on steam vents and need Atmosphere Processing from the research tree.",
+            "A sandstorm halves sight, slows units and leaves little solar power. Keep some power in reserve.",
+            "In a solar storm people outdoors take radiation, drones land and turrets fail. Bring them inside.",
+            "Tab jumps to the next idle worker: idle colonists gather nothing.",
+            "Ctrl and a number keep a group; the number alone calls it back.",
+            "F, then a click: attack-move. Units fight everything on the way instead of walking past.",
+            "Shift queues orders and places several buildings in a row.",
+            "Turn a building with the mouse wheel while placing it.",
+            "Seats with the same team number start as allies. F3 opens diplomacy during the match.",
+            "Losing your Command Center means defeat. Never leave it unguarded.",
+            "Plenty of resources puts twice the fields in the valley, for fast expansion.",
+            "Hard opponents focus their fire and pull back their wounded. Do the same.",
+            "F2 opens the research tree. Research costs time; start it early.",
+            "In a LAN match Enter opens the chat and Alt + click marks a place for your allies.",
+            "Each faction has its own strengths. Tharsis and the Solar Union play differently.",
+            "Walls and gates slow an attack down, turrets finish it.",
+        };
+
+        static int tip = -1;
+
+        /// <summary>The tip on the loading screen; the same one before and after the scene loads.</summary>
+        public static string LoadingTip => Tips[Mathf.Clamp(tip, 0, Tips.Length - 1)];
+
+        VisualElement loading;
+
+        /// <summary>Tests: whether the loading screen shows.</summary>
+        public bool LoadingShown => loading != null && loading.parent != null;
+
+        /// <summary>
+        /// The loading screen over everything (1.1): the title, what is happening and a random tip. With fade it
+        /// takes over from the scene before, which showed the same tip, and fades out once the world stands.
+        /// </summary>
+        public void ShowLoading(bool fade)
+        {
+            if (!fade || tip < 0) tip = Random.Range(0, Tips.Length);
+            loading?.RemoveFromHierarchy();
+            loading = Ui.Add(root, "loading-screen");
+            loading.name = "loading-screen";
+            VisualElement box = Ui.Add(loading, "loading-box");
+            Ui.AddTitle(box);
+            Ui.AddLabel(box, "Building the map…", "loading-status");
+            Ui.AddLabel(box, "Tip", "loading-tip-title");
+            Ui.AddLabel(box, LoadingTip, "loading-tip").name = "loading-tip";
+            if (!fade) return;
+            VisualElement shown = loading;
+            // Transitions and the scheduler run on real time: the clock may still be stopped
+            shown.schedule.Execute(() => shown.AddToClassList("loading-gone")).StartingIn(400);
+            shown.schedule.Execute(() =>
+            {
+                shown.RemoveFromHierarchy();
+                if (loading == shown) loading = null;
+            }).StartingIn(1200);
+        }
+
         /// <summary>Tests: whether the notifications on the left show.</summary>
         public bool AlertsShown => alerts.Shown;
 
@@ -122,7 +184,7 @@ namespace MarsGame
         {
             menu = Ui.Add(root, "menu-backdrop", true);
             VisualElement box = Ui.Add(menu, "menu", true);
-            Ui.AddLabel(box, "MARS 2080", "menu-title");
+            Ui.AddTitle(box);
             Ui.AddLabel(box, MatchSettings.Practice ? "Paused · Practice" : $"Paused · Map {game.Map.Seed}", "menu-subtitle");
             menuButtons = Ui.Add(box, "menu-list");
             menuPanel = Ui.Add(box, "menu-list");
@@ -135,6 +197,8 @@ namespace MarsGame
             Ui.AddButton(menuButtons, "settings", "Settings", "menu-button", () => ShowSettings(menuPanel, Back));
             if (!MatchSettings.Practice) surrender = Ui.AddButton(menuButtons, "surrender", "Surrender", "menu-button", AskSurrender);
             Ui.AddButton(menuButtons, "new-map", NetSession.Online ? "Leave Match" : "New Map", "menu-button", game.StartNewMap);
+            // Back to the start page, without quitting the game (1.1)
+            Ui.AddButton(menuButtons, "start-page", "Start Page", "menu-button", game.BackToTitle);
             Ui.AddButton(menuButtons, "quit", "Quit Game", "menu-button", GameBootstrap.Quit);
             Back();
 
@@ -337,6 +401,7 @@ namespace MarsGame
             bool settingUp = Setup != null && Setup.Open;
             alerts.Hide(settingUp);
             bar.Hide(settingUp);
+            minimap.Hide(settingUp);
             alerts.Tick();
             Chat.Tick();
             minimap.Tick();
